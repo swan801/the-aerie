@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { createApp, staticFile } from '../server/app.ts';
 import { readBranding, seedUsers } from '../server/seed.ts';
 
 const ROOT = join(import.meta.dir, '..');
@@ -22,9 +22,11 @@ function walkFiles(dir: string): string[] {
 describe('ISC-13 configurable house branding and zero hardcoded legacy branding', () => {
   test('readBranding returns defaults from data/family.json and supports custom overrides', async () => {
     expect(readBranding()).toEqual({
-      houseName: 'The Burrow',
-      dailyTitle: 'The Daily Burrow',
-      coinName: 'Burrow Koin',
+      houseName: 'The Aerie',
+      dailyTitle: 'The Daily Aerie',
+      coinName: 'Aerie Koin',
+      postName: 'Swan Post',
+      postBird: 'swan',
     });
 
     const tmp = mkdtempSync(join(tmpdir(), 'burrow-branding-test-'));
@@ -35,6 +37,8 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
         coinName: 'Oak Koin',
+        postName: 'Oak Post',
+        postBird: 'owl',
         members: [
           { name: 'Alex', username: 'alex', role: 'admin', glyph: '🧭', sort: 10 },
           { name: 'Maya', username: 'maya', role: 'member', glyph: '🦊', sort: 20 },
@@ -49,7 +53,12 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
         coinName: 'Oak Koin',
+        postName: 'Oak Post',
+        postBird: 'owl',
       });
+
+      writeFileSync(join(tmp, 'index.html'), '<html><title>The Aerie</title></html>');
+      expect(await staticFile('/', tmp).text()).toContain('<title>The Oak House</title>');
 
       const app = createApp(join(tmp, 'test.sqlite'));
       seedUsers(app.db);
@@ -62,6 +71,8 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
         coinName: 'Oak Koin',
+        postName: 'Oak Post',
+        postBird: 'owl',
       });
       app.db.close();
     } finally {

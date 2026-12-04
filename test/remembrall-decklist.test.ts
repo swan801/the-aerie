@@ -135,13 +135,28 @@ describe('ISC-16 · Anki\'s deck-list actions (server half)', () => {
 });
 
 describe('ISC-16 · Anki\'s deck-list actions (the screen, P8a)', () => {
-  const list = (body: StudyDeckList, went: string[] = [], creating: CreateDeckState | null = null) =>
+  const list = (body: StudyDeckList, went: string[] = [], creating: CreateDeckState | null = null, hidden?: boolean) =>
     renderToStaticMarkup(
       createElement(DeckListView, {
         list: body, user: null, go: (to: string) => went.push(to), creating,
         onCreateOpen() {}, onCreateName() {}, onCreateSend() {}, onCreateCancel() {},
+        starter: hidden === undefined ? undefined : { hidden, toggle() {} },
       }),
     );
+
+  test('hiding the starter decks leaves other subjects and Browse available', async () => {
+    const h = house();
+    const body: StudyDeckList = (await h.call(MAYA, 'GET', '/study/decks')).body;
+    const withMath = {
+      ...body,
+      decks: [...body.decks, { ...body.decks[0]!, id: 'math', slug: 'math', name: 'Math' }],
+    };
+    expect(list(withMath, [], null, true)).toContain('Show Family Verses and Catechism');
+    expect(controlsOf(list(withMath, [], null, true))).toContain('a:Math');
+    expect(controlsOf(list(withMath, [], null, true))).toContain('a:Browse');
+    expect(controlsOf(list(withMath, [], null, true))).not.toContain('a:Catechism');
+    expect(controlsOf(list(withMath, [], null, false))).toContain('a:Family Verses');
+  });
 
   test('Create Deck sits beneath the list, Browse and Stats in the top bar', async () => {
     const h = house();

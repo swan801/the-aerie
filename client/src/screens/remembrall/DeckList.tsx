@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, type StudyDeckList, type StudyListAction } from '../../api.ts';
 import { kept } from '../../kept.ts';
 import { goTo, REMEMBRALL_PATHS } from './paths.ts';
+import { isStarterDeck, useStarterDeckVisibility } from './starter-decks.ts';
 
 /**
  * The deck list, the new Remembrall's front door (P8a): Anki's deck browser in the
@@ -29,11 +30,14 @@ export type DeckListViewProps = {
   onCreateName: (name: string) => void;
   onCreateSend: () => void;
   onCreateCancel: () => void;
+  starter?: ReturnType<typeof useStarterDeckVisibility>;
 };
 
 /** What the deck list shows; pure, so the tests render it from a real server payload. */
 export function DeckListView(p: DeckListViewProps) {
-  const { list, user, go } = p;
+  const { list, user, go, starter } = p;
+  const showToggle = starter && list.decks.some(isStarterDeck);
+  const decks = starter?.hidden ? list.decks.filter((deck) => !isStarterDeck(deck)) : list.decks;
   const top = list.actions.top.filter((a) => TOP_ROUTES[a.id]);
   const below = list.actions.below.filter((a) => a.id === 'create_deck' && list.may_create_decks);
   const [deckWord, ...numberWords] = list.columns;
@@ -53,6 +57,11 @@ export function DeckListView(p: DeckListViewProps) {
           })}
         </nav>
       )}
+      {showToggle ? (
+        <button className="ak-btn" type="button" onClick={starter.toggle}>
+          {starter.hidden ? 'Show' : 'Hide'} Family Verses and Catechism
+        </button>
+      ) : null}
       {list.empty ? (
         <section className="card ak-empty-wrap" aria-label="Decks">
           <p className="ak-empty">
@@ -61,6 +70,8 @@ export function DeckListView(p: DeckListViewProps) {
             {list.empty.after}
           </p>
         </section>
+      ) : decks.length === 0 ? (
+        <p className="card ak-empty-wrap">No other decks to show.</p>
       ) : (
         <section className="card ak-decklist" aria-label="Decks">
           <table className="ak-decks">
@@ -73,7 +84,7 @@ export function DeckListView(p: DeckListViewProps) {
               </tr>
             </thead>
             <tbody>
-              {list.decks.map((d) => {
+              {decks.map((d) => {
                 const to = REMEMBRALL_PATHS.study(d.slug, user);
                 const done = d.counts.new + d.counts.learn + d.counts.due === 0;
                 return (
@@ -133,6 +144,7 @@ export function DeckListView(p: DeckListViewProps) {
 }
 
 export function DeckList({ go, user = null }: { go: (to: string) => void; user?: string | null }) {
+  const starter = useStarterDeckVisibility();
   const [list, setList] = useState<StudyDeckList | null>(() => kept(() => api.studyDecks(user)) ?? null);
   const [failed, setFailed] = useState(false);
   const [creating, setCreating] = useState<CreateDeckState | null>(null);
@@ -196,6 +208,7 @@ export function DeckList({ go, user = null }: { go: (to: string) => void; user?:
   return (
     <DeckListView
       list={list}
+      starter={starter}
       user={user}
       go={go}
       creating={creating}

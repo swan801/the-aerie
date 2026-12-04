@@ -1,14 +1,14 @@
-# The Burrow · Open-Source Family Command Center
+# The Aerie · Open-Source Family Command Center
 
 **Own your family calendar, chore board, reward currency, moving-photo newspaper, and home dashboard—without a locked-down screen, a monthly subscription, or a cloud account.**
 
-Built for **Video 577 ("We Beat Skylight Calendar")**, **The Burrow** is a local-first family portal (`/`) and 1920×1080 kitchen wall dashboard (`/panel`) powered by **Bun + TypeScript + React + SQLite**.
+Built for **Video 577 ("We Beat Skylight Calendar")**, **The Aerie** is a local-first family portal (`/`) and 1920×1080 kitchen wall dashboard (`/panel`) powered by **Bun + TypeScript + React + SQLite**.
 
 - **Run it anywhere**: starts in 30 seconds with `bun start` or `docker compose up -d` on any laptop, Mac Mini, Windows/Linux PC, Synology/Unraid NAS, Proxmox VM, or Raspberry Pi.
 - **Put it on any screen**: open `/panel` on an old iPad on the kitchen counter, an Android tablet, any web browser, a TV, or a 27-inch touchscreen monitor on the wall. Open `/` on parents' phones and laptops.
 - **Use whatever tools you want**: works **100% standalone out of the box** with zero `.env` keys required (using built-in demo providers and local SQLite; demo mode is on by default when integrations are unconfigured, and setting `BURROW_DEMO_MODE=off` disables all sample demo data immediately). If you happen to run Google Calendar, Home Assistant, Immich, or Music Assistant, each one connects independently—or you can paste a prompt from [`PROMPTS.md`](PROMPTS.md) into Claude Code, Codex, or Cursor to swap in whatever tools you actually own.
 
-![The Burrow 1920x1080 Kitchen Wall Home Board](docs/screenshots/wall-home.png)
+![The Aerie 1920x1080 Kitchen Wall Home Board](docs/screenshots/wall-home.png)
 
 ---
 
@@ -16,11 +16,14 @@ Built for **Video 577 ("We Beat Skylight Calendar")**, **The Burrow** is a local
 
 ### Option A: Run with Bun (Mac, Linux, Windows, Pi)
 
-```bash
-git clone https://github.com/theNetworkChuck/the-burrow.git
-cd the-burrow
+On Windows, install Git and Bun, then run these commands in PowerShell. The
+native install does not need WSL or Docker.
 
-bun install
+```powershell
+git clone https://github.com/swan801/the-aerie.git
+cd the-aerie
+
+bun install --frozen-lockfile
 bun run seed     # Creates var/burrow.sqlite with demo family accounts & wall PINs 1111-4444
 bun run build    # Builds the Vite React client into client/dist
 bun start        # Listening on http://localhost:7780
@@ -29,8 +32,8 @@ bun start        # Listening on http://localhost:7780
 ### Option B: Run with Docker Compose (Any Docker Host or NAS)
 
 ```bash
-git clone https://github.com/theNetworkChuck/the-burrow.git
-cd the-burrow
+git clone https://github.com/swan801/the-aerie.git
+cd the-aerie
 
 docker compose up -d
 ```
@@ -42,6 +45,59 @@ The container automatically seeds `/app/var/burrow.sqlite` (persisted in the `bu
 - **Kitchen Wall Dashboard (1920×1080, login-free on LAN)**: [`http://localhost:7780/panel`](http://localhost:7780/panel)
 - **Family Portal (Phone & Desktop)**: [`http://localhost:7780/`](http://localhost:7780/) (initial parent sign-in credentials are written to `var/initial-credentials.txt` on first seed, or in Docker via `docker compose exec burrow cat /app/var/initial-credentials.txt`; kids' demo wall PINs are `1111`, `2222`, `3333`, `4444`).
 
+### Connect your own Google Calendar and Immich
+
+The following steps use the native installation on Windows. Run commands
+from the `the-aerie` folder that contains `package.json`.
+
+#### Google Calendar
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create or select
+   a project and enable the Google Calendar API. In Google Auth Platform,
+   configure the consent screen and request the Calendar read-only scope
+   `https://www.googleapis.com/auth/calendar.readonly`. If using an External
+   app in Testing, add the Google account you will connect as a test user.
+   [Google's OAuth setup guide](https://developers.google.com/identity/protocols/oauth2/web-server)
+2. Create a **Web application** OAuth client. Add this exact **Authorized redirect URI**.
+
+   ```text
+   http://localhost:7780/api/m/calendar/google/callback
+   ```
+
+3. Create or edit `.env` in the project folder. Add the client ID and client
+   secret from Google. Keep this file on your computer.
+
+   ```dotenv
+   BURROW_HOST=127.0.0.1
+   BURROW_PORT=7780
+   BURROW_CAL_WEB_CLIENT_ID=your-client-id
+   BURROW_CAL_WEB_CLIENT_SECRET=your-client-secret
+   ```
+
+4. Restart the app with `bun start`. Open
+   [`http://localhost:7780/calendar/keeper`](http://localhost:7780/calendar/keeper)
+   and sign in as a household administrator. Open Calendar Keeper again if
+   sign-in returns you to Today. Choose **Connect Google Calendar** and approve
+   read-only access. Use `localhost:7780` for this flow, including when signing in.
+5. The connected account's **primary calendar** becomes the Family feed.
+   Check Calendar for your events and the Keeper screen for sync status.
+   External projects in Testing require reauthorization after seven days.
+   [Google's publishing status guide](https://support.google.com/cloud/answer/15549945?hl=en)
+
+#### Immich
+
+1. Sign in to your Immich server as the account whose library you want to use.
+   In **Account Settings → API Keys**, create a dedicated key for The Aerie.
+   Grant read access to the timeline, asset search, people, and the asset
+   thumbnails and videos you want to display. [Immich user settings](https://docs.immich.app/features/user-settings/)
+2. Open [Photos](http://localhost:7780/photos) as the household administrator.
+   Expand **Household photos** and select **Connect your own Immich server**.
+3. Enter your Immich server URL, such as `https://photos.example.com` or
+   `http://192.168.1.20:2283` on your private network. Paste the API key into
+   the app. Choose **Test connection**, then **Save choice**.
+4. Verify that Photos shows your library. **On This Day** can be empty when
+   there are no photos from this date in earlier years.
+
 ---
 
 ## What Ships in the Starter (The 8 Core Modules)
@@ -51,17 +107,17 @@ The container automatically seeds `/app/var/burrow.sqlite` (persisted in the `bu
 | **Calendar** (`calendar`) | **Today Card** with face rings + **THE DAY** (Week & Month views, PIN/voice event add, automatic 60-day birthday & holiday countdowns) | `/calendar` schedule & countdown manager | Boots with relative-to-today demo events and supports standalone local SQLite event creation; optionally mirrors Google Calendar (`BURROW_CAL_*`). |
 | **Tasks & Burrow Koin** (`tasks`) | **Tasks Card** with live progress rings, **Burrow Koin** balances, Zone Mode chore timer takeover, and PIN-gated reward shop (`FAMILY`) | `/tasks` parent task editor, coin pay table, & reward approvals | 100% local SQLite with append-only coin ledger (`tasks_koin`); optional Home Assistant `script.zone_mode` cues. |
 | **Groceries & Dinner** (`grocery`) | **Tonight's Dinner** banner at the foot of Today + voice update door | `/grocery` shared shopping list & weekly dinner planner | 100% local SQLite (`grocery/dinner.md` export). |
-| **Pensieve & The Daily Burrow** (`pensieve`) | **On This Day** tilted photo card, full-screen **Memories** album viewer, and **The Daily Burrow** moving-photo newspaper screen saver | `/pensieve` photo memories & face chooser | Boots with synthetic photos and looping H.264 MP4 motion clips; optionally connects to Immich (`BURROW_IMMICH_*`). |
+| **Pensieve & The Daily Aerie** (`pensieve`) | **On This Day** tilted photo card, full-screen **Memories** album viewer, and **The Daily Aerie** moving-photo newspaper screen saver | `/pensieve` photo memories & face chooser | Boots with synthetic photos and looping H.264 MP4 motion clips; optionally connects to Immich (`BURROW_IMMICH_*`). |
 | **The Owlery** (`owlery`) | Pinned yellow **Note Slip** beside today's photo + full-screen **finger-drawing Note Board** | `/owlery` ink pad & family owl mail | 100% local SQLite (`owlery_note_sheets` & `owlery_letters`). |
 | **The Marauder's Map** (`map`) | **THE HOUSE** interactive 2-floor etched-ink floorplan with tap-to-toggle room candles, house spells, header **Weather**, and **Timers** | `/map` room & device controls | Ships with a 19-room, 2-floor sample house and demo weather; optionally connects to Home Assistant (`BURROW_HASS_*`). |
 | **Music** (`music`) | **Music Card** on the home board with play/pause and room speaker picker | `/music` household favorites (`music_hearts`) & home speakers (`music_home_speakers`) | Boots with demo speaker queues; optionally connects to Music Assistant (`BURROW_MUSIC_ASSISTANT_*`, `BURROW_MUSIC_SPEAKERS`), with live speaker playback routed through Home Assistant speaker entities (`BURROW_HASS_URL` + `BURROW_HASS_TOKEN`). |
 | **The Remembrall** (`scriptorium`) | **Verse / Memory Card** at bottom-right of the home board | `/remembrall` shared decks with per-person FSRS-6.0 spaced repetition | 100% local SQLite seeded from `data/family-verses.md` and `data/family-catechism.md`. |
 
-### The Daily Burrow (Moving-Photo Front Page)
+### The Daily Aerie (Moving-Photo Front Page)
 
-When the kitchen wall sits idle, it transforms into **The Daily Burrow**—a MinaLima-inspired broadsheet newspaper featuring "On This Day" family headlines and continuously looping H.264 motion clips. Touch anywhere on the glass to return instantly to the home board.
+When the kitchen wall sits idle, it transforms into **The Daily Aerie**—a MinaLima-inspired broadsheet newspaper featuring "On This Day" family headlines and continuously looping H.264 motion clips. Touch anywhere on the glass to return instantly to the home board.
 
-![The Daily Burrow Moving-Photo Newspaper](docs/screenshots/daily-burrow.png)
+![The Daily Aerie Moving-Photo Newspaper](docs/screenshots/daily-burrow.png)
 
 ### The Two-Floor Sample Marauder's Map (`THE HOUSE`)
 
@@ -89,6 +145,30 @@ The real point of Video 577 isn't that you should copy our exact house—it's th
 
 ---
 
+### Personalize the names and post bird
+
+Set `houseName`, `dailyTitle`, `coinName`, `postName`, and `postBird` in
+your existing `data/family.local.json`, or override them in `.env`:
+
+```dotenv
+BURROW_HOUSE_NAME="The Oak House"
+BURROW_DAILY_TITLE="The Daily Oak"
+BURROW_COIN_NAME="Oak Koin"
+BURROW_POST_NAME="Owl Post"
+BURROW_POST_BIRD=owl
+```
+
+The default bird is `swan`. Installers can also choose `owl`. Restart the
+app after editing `.env`. Branding changes do not require reseeding.
+
+### Choose two Study subjects
+
+The app starts with empty Math and Language Arts decks in Remembrall. To use
+different subjects, set `"studyUnits": ["History", "Literature"]` in your
+existing `data/family.local.json` and restart. Add cards with the existing
+deck tools. Changing the pair creates decks for new subjects and keeps
+existing decks, cards, and review history.
+
 ## Optional: How NetworkChuck Built the Physical Wall in Video 577
 
 Want to build the exact 27-inch kitchen touchscreen and "Hey Pat" local voice satellite from the video? Again, **this hardware is 100% optional**—an iPad on a stand or any browser works great—but everything from the video is documented and ready to use:
@@ -101,7 +181,7 @@ Want to build the exact 27-inch kitchen touchscreen and "Hey Pat" local voice sa
 
 ## Privacy, Network Traffic & LAN Security
 
-The Burrow stores all durable data in a single local SQLite file (`var/burrow.sqlite`) and exports human-readable Markdown and JSON snapshots via `bun run export`. It contains **zero analytics, zero tracking beacons, and zero cloud phone-home calls**.
+The Aerie stores all durable data in a single local SQLite file (`var/burrow.sqlite`) and exports human-readable Markdown and JSON snapshots via `bun run export`. It contains **zero analytics, zero tracking beacons, and zero cloud phone-home calls**.
 
 | Destination | Env Keys | When Called |
 |---|---|---|

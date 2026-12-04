@@ -668,7 +668,7 @@ export function stampTheme(html: string, theme: string): string {
 export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme): Response {
   if (!existsSync(clientRoot)) {
     return new Response(
-      'The Burrow client is not built yet.\n\n  cd ~/code/burrow && bun run build\n',
+      'The Aerie client is not built yet. Run bun run build from the project folder.\n',
       { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } },
     );
   }
@@ -684,13 +684,15 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
   const target = isFile ? wanted : join(clientRoot, 'index.html');
   const ext = target.slice(target.lastIndexOf('.'));
   const rawHtml = ext === '.html' ? stampTheme(readFileSync(target, 'utf8'), theme()) : null;
+  const houseName = target === join(clientRoot, 'index.html') ? Bun.escapeHTML(readBranding().houseName) : null;
   const body =
     rawHtml !== null
       ? rawHtml.replace(/<html\b[^>]*>/i, (tag) =>
           /\sdata-tz="[^"]*"/i.test(tag)
             ? tag.replace(/\sdata-tz="[^"]*"/i, ` data-tz="${houseTimeZone()}"`)
             : tag.replace(/>$/, ` data-tz="${houseTimeZone()}">`),
-        )
+        ).replace(/(<title>|name="apple-mobile-web-app-title" content=")The Aerie/g,
+          (word, prefix: string) => houseName === null ? word : prefix + houseName)
       : readFileSync(target);
   return new Response(body, {
     headers: {

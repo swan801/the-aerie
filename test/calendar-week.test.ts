@@ -151,6 +151,7 @@ function weekHtml(
     selected: string | null;
     range: CalendarRange | null;
     reachable: boolean;
+    view: 'week' | 'today';
   }> = {},
 ): string {
   return renderToStaticMarkup(
@@ -162,7 +163,7 @@ function weekHtml(
       reachable: over.reachable ?? true,
       now: NOW,
       keeper: false,
-      view: 'week',
+      view: over.view ?? 'week',
       week,
       onMonth: NOOP,
       onView: NOOP,
@@ -366,11 +367,21 @@ describe('the week view', () => {
     expect(html).toContain('class="cal-viewbar"');
     expect(html).toContain('class="cal-viewtoggle"');
     expect(viewButtons.length).toBeGreaterThan(0);
-    expect(viewButtons).toHaveLength(2);
+    expect(viewButtons).toHaveLength(3);
+    expect(viewButtons.find((button) => button.includes('data-view="today"')))
+      .toContain('aria-pressed="false"');
     expect(viewButtons.find((button) => button.includes('data-view="month"')))
       .toContain('aria-pressed="false"');
     expect(viewButtons.find((button) => button.includes('data-view="week"')))
       .toContain('aria-pressed="true"');
+  });
+
+  test('Today shows the current day inline without a week grid or close button', () => {
+    const html = weekHtml('2026-11-01', { view: 'today' });
+    expect(html).toContain('data-view="today" aria-pressed="true"');
+    expect(html).toContain('data-cal-detail="2026-11-05"');
+    expect(html).not.toContain('data-cal-week=');
+    expect(html).not.toContain('Close this day');
   });
 
   test('prints every event on every touched day without the month overflow cap', () => {

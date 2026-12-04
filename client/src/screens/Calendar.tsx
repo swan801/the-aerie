@@ -34,7 +34,7 @@ const MONTHS = [
 /** How many chips a cell prints before it says "+N more" instead of growing. */
 export const CELL_EVENT_LIMIT = 3;
 
-export type CalendarViewMode = 'month' | 'week';
+export type CalendarViewMode = 'month' | 'week' | 'today';
 export type MonthCursor = { year: number; month: number };
 
 export function noonUtc(day: string): Date {
@@ -125,7 +125,7 @@ export function fetchWindow(
   cursor: MonthCursor,
   week: string,
 ): { from: string; to: string } {
-  const grid = view === 'week' ? weekGrid(week) : monthGrid(cursor);
+  const grid = view === 'month' ? monthGrid(cursor) : weekGrid(week);
   return { from: grid.from, to: grid.to };
 }
 
@@ -138,7 +138,10 @@ function calendarViewStorage(): Pick<Storage, 'getItem' | 'setItem'> | undefined
 export function readCalendarView(
   storage: Pick<Storage, 'getItem'> | undefined = calendarViewStorage(),
 ): CalendarViewMode {
-  try { return storage?.getItem(CALENDAR_VIEW_KEY) === 'week' ? 'week' : 'month'; } catch { return 'month'; }
+  try {
+    const value = storage?.getItem(CALENDAR_VIEW_KEY);
+    return value === 'week' || value === 'today' ? value : 'month';
+  } catch { return 'month'; }
 }
 
 export function writeCalendarView(
@@ -388,7 +391,7 @@ export function DayDetail({
   day: string;
   events: CalendarEvent[];
   feeds: CalendarFeed[];
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   // On phone widths the detail is a fixed bottom sheet over the month. Without
   // this lock, a finger dragging the sheet scrolls the month BEHIND it (met on
@@ -396,27 +399,27 @@ export function DayDetail({
   // guard with the shared helper. The desk side column scrolls with the page,
   // so the lock applies only where the sheet does.
   useEffect(() => {
-    if (!window.matchMedia('(max-width: 1099px)').matches) return;
+    if (!onClose || !window.matchMedia('(max-width: 1099px)').matches) return;
     const scrollY = window.scrollY;
     return lockBodyScroll(document.body, scrollY, (top) => window.scrollTo(0, top));
-  }, []);
+  }, [!!onClose]);
   return (
     <section
-      className="card cal-detail"
+      className={onClose ? 'card cal-detail' : 'card cal-agenda'}
       role="group"
       aria-label={`${LONG_DATE(noonUtc(day))} in The Calendar`}
       data-cal-detail={day}
     >
       <div className="cal-detail-head">
         <h2>{LONG_DATE(noonUtc(day))}</h2>
-        <button
+        {onClose ? <button
           className="cal-detail-close"
           type="button"
           aria-label="Close this day"
           onClick={onClose}
         >
           <Icon name="close" />
-        </button>
+        </button> : null}
       </div>
       {events.length === 0 ? (
         <p className="cal-detail-empty">Nothing on this day.</p>
@@ -505,17 +508,10 @@ export function CalendarView({
           </p>
         ) : null}
 
+        <section className="cal-schedule" aria-label="Schedule">
         <div className="cal-viewbar">
           <div className="cal-viewtoggle" role="group" aria-label="View">
-            <button
-              className="cal-view"
-              type="button"
-              data-view="month"
-              aria-pressed={view === 'month'}
-              onClick={() => onView('month')}
-            >
-              Month
-            </button>
+            <button className="cal-view" type="button" data-view="today" aria-pressed={view === 'today'} onClick={() => onView('today')}>Today</button>
             <button
               className="cal-view"
               type="button"
@@ -525,17 +521,29 @@ export function CalendarView({
             >
               Week
             </button>
+            <button
+              className="cal-view"
+              type="button"
+              data-view="month"
+              aria-pressed={view === 'month'}
+              onClick={() => onView('month')}
+            >
+              Month
+            </button>
           </div>
-          <button
+          {view !== 'today' ? <button
             className="cal-today-btn"
             type="button"
             aria-label="Go to today"
             onClick={onToday}
           >
-            Today
-          </button>
+            Jump to today
+          </button> : null}
         </div>
 
+        {view === 'today' ? (
+          <DayDetail day={today} events={byDay.get(today) ?? []} feeds={feeds} />
+        ) : <>
         {view === 'month' ? (
           <div className="cal-monthbar">
             <button
@@ -669,6 +677,8 @@ export function CalendarView({
             </>
           ) : null}
         </div>
+        </>}
+        </section>
 
         {keeper ? (
           <button className="cal-keeper-link" type="button" onClick={onKeeper}>
@@ -750,7 +760,9 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
         setSelected(null);
         setView(mode);
         if (mode === view) return;
-        if (mode === 'week') {
+        if (mode === 'today') {
+          setWeek(sundayOf(today));
+        } else if (mode === 'week') {
           const firstOfCursor = dayKey(new Date(Date.UTC(cursor.year, cursor.month, 1, 12)));
           setWeek(sundayOf(isInMonth(today, cursor) ? today : firstOfCursor));
         } else {

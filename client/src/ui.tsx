@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { DEFAULT_BRANDING } from '../../branding.ts';
 
 /** The four printed corner ornaments. Chrome only — never on a work surface. */
 export function Corners() {
@@ -20,14 +21,12 @@ export function Corners() {
 }
 
 export function Masthead({ title, sub, small }: { title?: ReactNode; sub?: string; small?: boolean }) {
+  const houseName = typeof document === 'undefined' ? DEFAULT_BRANDING.houseName
+    : document.title || DEFAULT_BRANDING.houseName;
   return (
     <div className="masthead">
       <p className="wordmark" style={small ? { fontSize: 15 } : undefined}>
-        {title ?? (
-          <>
-            The <span className="drop">Burrow</span>
-          </>
-        )}
+        {title ?? houseName}
       </p>
       {sub ? <p className="subline">{sub}</p> : null}
       <div className="rule" />

@@ -446,8 +446,7 @@ details[open] > :is(.disclosure, .tk-summary)::after,
 .done-mark.empty .sub { color: var(--ink-2); }
 /* The Map keeps parchment chrome around its unchanged floor paintings. */
 .app:has(.map-screen) .perch-touch .perch-trigger { background-color: var(--surface-2); color: var(--ink); border-color: var(--line-soft); }
-.app:has(.map-screen) .perch-touch svg.perch-owl { color: var(--gold-ink); }
-.app:has(.map-screen) .perch-touch .perch-branch, .app:has(.map-screen) .perch-touch .perch-branch::after { border-color: var(--ink-2); }
+.app:has(.map-screen) .perch-touch svg.perch-bird { color: var(--gold-ink); }
 .app:has(.map-screen) .perch-touch .perch-trigger:focus-visible { outline-color: var(--gold-ink); }
 
 .ring { width: 96px; height: 96px; margin: 0 auto; position: relative; display: grid; place-items: center; }
@@ -1232,7 +1231,10 @@ details[open] > :is(.disclosure, .tk-summary)::after,
 /* On the rows' edges: the bell box takes the same width as every door. */
 .perch-desk { flex: none; margin: 18px 0 0; }
 .perch-trigger {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
   width: 100%;
   min-height: 50px;
   padding: 5px 8px;
@@ -1244,32 +1246,7 @@ details[open] > :is(.disclosure, .tk-summary)::after,
   font-family: var(--body);
 }
 .perch-trigger:focus-visible { outline: 3px solid var(--on-accent); outline-offset: 2px; }
-.perch-branch {
-  position: relative;
-  display: block;
-  width: 82%;
-  height: 34px;
-  margin: 0 auto;
-  border-bottom: 2px solid var(--on-bg-2);
-  transform: rotate(-2deg);
-}
-.perch-branch::after {
-  content: '';
-  position: absolute;
-  right: 14%;
-  bottom: -2px;
-  width: 16px;
-  border-bottom: 2px solid var(--on-bg-2);
-  transform: rotate(-30deg);
-  transform-origin: right;
-}
-.perch-owl {
-  position: absolute;
-  left: 50%;
-  bottom: -1px;
-  transform: translateX(-50%) rotate(2deg);
-}
-svg.perch-owl { width: 26px; height: 26px; color: var(--on-accent); }
+.perch-bird { width: 32px; height: 26px; flex: none; }
 .perch-popover {
   position: absolute;
   z-index: 16;
@@ -1324,7 +1301,6 @@ svg.perch-owl { width: 26px; height: 26px; color: var(--on-accent); }
   width: 70px;
 }
 .perch-touch .perch-trigger { min-height: 44px; padding: 2px 5px; }
-.perch-touch .perch-branch { height: 31px; }
 .perch-touch .perch-popover {
   right: 0;
   left: auto;

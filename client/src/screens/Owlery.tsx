@@ -8,6 +8,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import { DEFAULT_BRANDING, type PostBird } from '../../../branding.ts';
+import { Swan } from '../Swan.tsx';
 import {
   api,
   isRefusal,
@@ -2341,7 +2343,10 @@ function composeOpen(box: Mailbox | null): boolean {
   return !!box?.owl && !box.owl_away;
 }
 
-export function Owlery({ me }: { me: Person }) {
+export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DEFAULT_BRANDING.postBird }: {
+  me: Person; postName?: string; postBird?: PostBird;
+}) {
+  const birdLabel = postBird === 'swan' ? 'Swan' : 'Owl';
   const [reopened] = useState(owleryReopening);
   const [view, setView] = useState<OwleryView>(() => reopened?.view ?? owleryOpening(me.id).view);
   // The letter being read. It stays while a reply to it is written, so Back from the reply shows the letter again.
@@ -2445,7 +2450,7 @@ export function Owlery({ me }: { me: Person }) {
           setReading(null);
           setView('mailbox');
         }
-        setNotice(error instanceof Error ? error.message : 'Swan Post did not open');
+        setNotice(error instanceof Error ? error.message : `${postName} did not open`);
       });
   }, []);
 
@@ -2596,7 +2601,7 @@ export function Owlery({ me }: { me: Person }) {
   if (view === 'compose' && mailbox?.owl) {
     // The letter this answers could not be read, or is gone: her reply stays where it is, and words say so beside it.
     const beneath = letterFailed === null ? null : letterFailed.gone
-      ? 'The original letter is no longer in Swan Post. Your reply is still here.'
+      ? `The original letter is no longer in ${postName}. Your reply is still here.`
       : 'The letter this answers could not be read just now. Your reply is still here.';
     return (
       <ComposeView
@@ -2677,20 +2682,20 @@ export function Owlery({ me }: { me: Person }) {
 
   if (view === 'claim' || mailbox?.owl === null) {
     return (
-      <main className="touch" aria-label={`${me.name}'s Swan Post`}>
-        <h1 className="pvisually-hidden">Swan Post</h1>
-        <Masthead title="Swan Post" sub="first visit" />
+      <main className="touch" aria-label={`${me.name}'s ${postName}`}>
+        <h1 className="pvisually-hidden">{postName}</h1>
+        <Masthead title={postName} sub="first visit" />
         <div className="pad">
           <form className="card ow-claim" onSubmit={chooseOwl}>
             <fieldset className="ow-fieldset">
-              <legend className="label">Choose your owl</legend>
+              <legend className="label">Choose your {birdLabel.toLowerCase()}</legend>
               <div className="ow-grid">
                 {([1, 2, 3, 4] as const).map((option) => (
                   <button
                     className="ow-pick"
                     type="button"
                     key={option}
-                    aria-label={`Owl portrait ${option}`}
+                    aria-label={`${birdLabel} portrait ${option}`}
                     aria-pressed={portrait === option}
                     onClick={() => {
                       setPortrait(option);
@@ -2698,7 +2703,7 @@ export function Owlery({ me }: { me: Person }) {
                     }}
                   >
                     <span className="ow-ring">
-                      <OwlPortrait portrait={option} />
+                      {postBird === 'swan' ? <Swan portrait={option} /> : <OwlPortrait portrait={option} />}
                     </span>
                   </button>
                 ))}
@@ -2731,9 +2736,9 @@ export function Owlery({ me }: { me: Person }) {
 
   if (!mailbox?.owl) {
     return (
-      <main className="touch" aria-label={`${me.name}'s Swan Post`}>
-        <h1 className="pvisually-hidden">Swan Post</h1>
-        <Masthead title="Swan Post" />
+      <main className="touch" aria-label={`${me.name}'s ${postName}`}>
+        <h1 className="pvisually-hidden">{postName}</h1>
+        <Masthead title={postName} />
         {notice ? <p className="ow-error ow-load-error" aria-live="polite">{notice}</p> : null}
       </main>
     );
@@ -2746,14 +2751,14 @@ export function Owlery({ me }: { me: Person }) {
     : null;
 
   return (
-    <main className="touch wide" aria-label={`${me.name}'s Swan Post`}>
-      <h1 className="pvisually-hidden">Swan Post</h1>
-      <Masthead title="Swan Post" sub={SHORT_DATE(new Date())} />
+    <main className="touch wide" aria-label={`${me.name}'s ${postName}`}>
+      <h1 className="pvisually-hidden">{postName}</h1>
+      <Masthead title={postName} sub={SHORT_DATE(new Date())} />
       <div className="pad ow-mailbox">
         <div className="ow-column">
           <section className="ow-owlrow" aria-label={`${mailbox.owl.name}'s flight status`}>
             <span className="ow-ring" data-care={owlRingState(mailbox.care)}>
-              <OwlPortrait portrait={mailbox.owl.portrait} />
+              {postBird === 'swan' ? <Swan portrait={mailbox.owl.portrait} /> : <OwlPortrait portrait={mailbox.owl.portrait} />}
               {mailbox.care?.hungry || mailbox.care?.ruffled ? (
                 <span className="ow-care-badge" aria-hidden="true">
                   {mailbox.care.hungry ? '🍖' : null}
@@ -2842,8 +2847,8 @@ export function Owlery({ me }: { me: Person }) {
 
           {mailbox.owl_away ? (
             <>
-              <section className="ow-flight ow-outbound-flight" aria-label="Owl in flight">
-                <FlyingOwl />
+              <section className="ow-flight ow-outbound-flight" aria-label={`${birdLabel} in flight`}>
+                {postBird === 'swan' ? <Swan className="ow-fly" /> : <FlyingOwl />}
               </section>
               <p className="ow-quiet">
                 She'll be home when the letter is delivered.<br />
@@ -2854,9 +2859,9 @@ export function Owlery({ me }: { me: Person }) {
 
           {mailbox.flights_in > 0 ? (
             <section className="ow-flight">
-              <FlyingOwl />
+              {postBird === 'swan' ? <Swan className="ow-fly" /> : <FlyingOwl />}
               <div>
-                An owl is winging its way to you…
+                {postBird === 'swan' ? 'A swan is on its way to you…' : 'An owl is winging its way to you…'}
                 <span>You'll know whose when it lands.</span>
               </div>
             </section>

@@ -2,6 +2,7 @@ import { createApp } from './app.ts';
 import { installShutdownGuard } from './lib/shutdown.ts';
 import { startModules } from './modules/index.ts';
 import { requestTimeoutSeconds } from './lib/request-timeout.ts';
+import { readBranding, seedStudyUnits } from './seed.ts';
 
 const PORT = Number(process.env.BURROW_PORT ?? process.env.PORT ?? 7780);
 const TRUST = process.env.BURROW_TRUST_PROXY === '1';
@@ -16,6 +17,7 @@ const TRUST = process.env.BURROW_TRUST_PROXY === '1';
 const HOST = process.env.BURROW_HOST ?? '0.0.0.0';
 
 const { db, fetch } = createApp();
+seedStudyUnits(db);
 
 // The one place background lanes come alive. `createApp` stays inert on
 // purpose, so tests, drills and scripts never acquire a ticking timer.
@@ -37,4 +39,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`The Burrow is open at http://${server.hostname}:${server.port}`);
+console.log(`${readBranding().houseName} is open at http://${server.hostname}:${server.port}`);

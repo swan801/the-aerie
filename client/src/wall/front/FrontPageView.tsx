@@ -1,5 +1,5 @@
 /**
- * The Daily Burrow as drawn (run ISA wall-kit F5; approved
+ * The Daily Aerie as drawn (run ISA wall-kit F5; approved
  * mockup beats-3-daily-burrow.html): a plain function of what the front page
  * knows, with no clock and no timer of its own, so a test renders every state.
  * FrontPage.tsx holds the state and hands it in.
@@ -42,6 +42,7 @@ import type { TimerFront } from '../timers/Timers.tsx';
 import { useFrontTimersRunning } from './timers-read.ts';
 import { LeadPhoto, type LeadEntry } from './LeadPhoto.tsx';
 import { Masthead } from './Masthead.tsx';
+import { DEFAULT_BRANDING } from '../../../../branding.ts';
 import {
   aheadHeadline, calendarHeard, captionPeople, countWords, dayAhead, frontClock, frontDate, frontEdition, frontIssue,
   heardAt, leadCaption, leadHeadline,
@@ -209,6 +210,7 @@ function LiveStopOrHeadline({ headline, kit }: { headline: ReactNode; kit?: KitL
 }
 
 export function FrontPageView({ panel, now, lost, lead, timers, leaving = false, motionHeld = false, onOpen, onClipFailed, kit }: FrontPageViewProps) {
+  const dailyTitle = panel?.branding?.dailyTitle ?? DEFAULT_BRANDING.dailyTitle;
   const blocks = panel?.blocks;
   const people = useWallPeople();
   const day = houseDay(now);
@@ -247,7 +249,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
   const faces = lead ? captionPeople(lead.shown.slide, people) : [];
 
   return (
-    <div className="wall-front" data-front="layer" data-front-leaving={leaving ? 'true' : undefined} role="region" aria-label="The Daily Burrow">
+    <div className="wall-front" data-front="layer" data-front-leaving={leaving ? 'true' : undefined} role="region" aria-label={dailyTitle}>
       <div className="wall-front-paper">
         <div className="wall-front-head">
           {weatherHeld ? (
@@ -267,7 +269,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
               {today?.high || today?.low ? <div className="wall-front-s">{[today.high ? `High ${today.high}` : null, today.low ? `Low ${today.low}` : null].filter(Boolean).join(' · ')}</div> : null}
             </div>
           )}
-          <Masthead kit={kit} />
+          <Masthead kit={kit} title={dailyTitle} />
           <div className="wall-front-ear" data-front-ear="clock">
             <div className="wall-front-k">{edition}</div>
             <div className="wall-front-tm">{clock.time}</div>
@@ -391,7 +393,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
 
         <div className="wall-front-foot">
           <span>{lead ? 'Touch the photograph to open the album at this picture' : 'The family album has no Live Photos for today'}</span>
-          <span className="wall-front-mid">The Daily Burrow · Page one</span>
+          <span className="wall-front-mid">{dailyTitle} · Page one</span>
           <span>Touch anywhere else for the board</span>
         </div>
       </div>

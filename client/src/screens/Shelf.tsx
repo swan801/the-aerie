@@ -13,6 +13,7 @@ import {
 import { kept, keptPage } from '../kept.ts';
 import { TickGuard, tapPoint, type TapPoint } from '../tick.ts';
 import { Masthead, plural } from '../ui.tsx';
+import { isStarterDeck, useStarterDeckVisibility } from './remembrall/starter-decks.ts';
 
 /**
  * The shelf: every deck in the house.
@@ -23,6 +24,7 @@ import { Masthead, plural } from '../ui.tsx';
  */
 export function Shelf({ go, me }: { go: (href: string) => void; me: Person }) {
   const [decks, setDecks] = useState<Deck[] | null>(() => kept(() => api.decks()) ?? null);
+  const starter = useStarterDeckVisibility();
   const [study, setStudy] = useState<ScriptoriumWidget | null>(() => {
     const widget = keptPage(() => api.home())?.value.widgets.scriptorium;
     return widget && widget.mode === undefined ? widget : null;
@@ -134,14 +136,22 @@ export function Shelf({ go, me }: { go: (href: string) => void; me: Person }) {
     }
   }
 
-  const studying = decks?.filter((d) => d.studying) ?? [];
-  const rest = decks?.filter((d) => !d.studying) ?? [];
+  const starterDecks = decks?.filter(isStarterDeck) ?? [];
+  const hiddenIds = new Set(starter.hidden ? starterDecks.map((deck) => deck.id) : []);
+  const visibleDecks = decks?.filter((deck) => !hiddenIds.has(deck.id)) ?? [];
+  const studying = visibleDecks.filter((d) => d.studying);
+  const rest = visibleDecks.filter((d) => !d.studying);
 
   return (
     <div className="touch scripture-page">
       <Masthead title="The Remembrall" sub="every deck in the house" />
 
       <div className="pad stack">
+        {starterDecks.length > 0 ? (
+          <button className="cta quiet" type="button" onClick={starter.toggle}>
+            {starter.hidden ? 'Show' : 'Hide'} Family Verses and Catechism
+          </button>
+        ) : null}
         {study && study.mode !== 'anki' ? (
           <div>
             <p className="label">Today's studying</p>
@@ -154,12 +164,12 @@ export function Shelf({ go, me }: { go: (href: string) => void; me: Person }) {
               >
                 Study everything
               </button>
-              <DeckStudyRows decks={study.decks} go={go} />
+              <DeckStudyRows decks={study.decks.filter((deck) => !hiddenIds.has(deck.id))} go={go} />
             </div>
           </div>
         ) : null}
 
-        <GrowingPassages passages={ladder} />
+        <GrowingPassages passages={ladder.filter((passage) => !hiddenIds.has(passage.deck.id))} />
 
         {studying.length ? (
           <div>
@@ -185,10 +195,10 @@ export function Shelf({ go, me }: { go: (href: string) => void; me: Person }) {
 
         {orderError ? <p className="notice" role="alert">{orderError}</p> : null}
 
-        {decks && decks.length === 0 ? (
+        {decks && visibleDecks.length === 0 ? (
           <div className="card">
             <p className="meta" style={{ textAlign: 'center', margin: 0 }}>
-              No decks yet. Make the first one.
+              {decks.length ? 'No other decks to show.' : 'No decks yet. Make the first one.'}
             </p>
           </div>
         ) : null}

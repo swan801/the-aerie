@@ -162,7 +162,7 @@ describe('owlery registry and schema', () => {
     const registered = MODULES.find((module) => module.id === 'owlery');
     expect(registered).toBe(owlery);
     expect(registered?.title).toBe('The Owlery');
-    expect(owlery.nav).toEqual({ label: 'The Owlery', glyph: '✉', href: '/owlery', order: 40 });
+    expect(owlery.nav).toEqual({ label: 'Swan Post', glyph: '✉', href: '/owlery', order: 40 });
     expect(navigation().some((entry) => entry.href === '/owlery')).toBe(true);
     expect(owlery.migrations.map((migration) => migration.name)).toEqual([
       'owlery/001_schema.sql',
@@ -1583,7 +1583,7 @@ describe('owlery client surface contract', () => {
       'still sealed',
       'Opened ',
       'Sent to everyone',
-      'Choose your owl',
+      'Choose your {birdLabel.toLowerCase()}',
       'And her name?',
       'She will carry every letter you ever send. Choose well.',
       "She's mine ❧",
@@ -1624,7 +1624,7 @@ describe('owlery client surface contract', () => {
 
     expect(app).toContain("import { Owlery } from './screens/Owlery.tsx'");
     expect(app).toContain("path === '/owlery'");
-    expect(app).toContain('<Owlery me={me} />');
+    expect(app).toContain('<Owlery me={me} postName={postName} postBird={postBird} />');
 
     for (const selector of [
       '.ow-owlrow',
@@ -1906,9 +1906,9 @@ describe('owlery client surface contract', () => {
     expect(plan).not.toMatch(/letters[^\n]*done:/);
     expect(plan).not.toContain('opened_at');
 
-    expect(panel).toContain('<WallPost key="post" post={blocks.owlery} />,');
+    expect(panel).toContain('<WallPost key="post" post={blocks.owlery} postName={panel.branding?.postName} postBird={panel.branding?.postBird} />,');
     expect(panel).toContain('The post');
-    expect(panel).toContain('An owl is winging its way to {flight.to}…');
+    expect(panel).toContain("{postBird === 'swan' ? 'A swan' : 'An owl'} is on its way to {flight.to}…");
     expect(panel).toContain('post.broadcasts.map');
     expect(panel).toContain('<LayeredLetter');
     expect(panel).toContain('Sealed letters stay sealed. The wall only ever knows that an owl flew.');

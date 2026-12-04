@@ -23,7 +23,7 @@ const MEMBER_NAV = [
   { label: 'Home', glyph: '🏠', href: '/', order: 10 },
   { label: 'The Calendar', glyph: '🗓', href: '/calendar', order: 18 },
   { label: 'Remembrall', glyph: '📖', href: '/remembrall', order: 20 },
-  { label: 'The Owlery', glyph: '✉', href: '/owlery', order: 40 },
+  { label: 'Swan Post', glyph: '✉', href: '/owlery', order: 40 },
   { label: "Marauder's Map", glyph: '🗺', href: '/map', order: 60 },
   { label: 'Music', glyph: '♫', href: '/music', order: 61 },
   { label: 'Tasks', glyph: '✅', href: '/tasks', order: 72 },
@@ -34,9 +34,11 @@ const MEMBER_NAV = [
 
 const EVERYDAY_SEASON = { name: 'base', theme: 'base' };
 const BRANDING = {
-  houseName: 'The Burrow',
-  dailyTitle: 'The Daily Burrow',
-  coinName: 'Burrow Koin',
+  houseName: 'The Aerie',
+  dailyTitle: 'The Daily Aerie',
+  coinName: 'Aerie Koin',
+  postName: 'Swan Post',
+  postBird: 'swan',
 };
 
 const MEMBER_WIDGETS = {

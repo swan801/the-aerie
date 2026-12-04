@@ -13,6 +13,8 @@ import { CalendarPanelSection } from '../../screens/CalendarToday.tsx';
 import { PensieveWallSection, usePensieveTurn, wallSlides } from '../../screens/PensieveWall.tsx';
 import { BreadPanelSection, GroceryPanelSection, QuillPanelRows, runPanelGroceryAdd } from '../../screens/Panel.tsx';
 import { FlyingOwl, LayeredLetter, postDay } from '../../screens/Owlery.tsx';
+import { Swan } from '../../Swan.tsx';
+import { DEFAULT_BRANDING, type PostBird } from '../../../../branding.ts';
 import { patFeedWanted, type WallPanel } from '../contract.ts';
 import { todayCard, type TodayView } from '../home/today.ts';
 import { WallFit } from './WallFit.tsx';
@@ -52,7 +54,9 @@ export function WallGroceries({ state, needs, problem }: { state: GroceryPanelSt
 }
 
 /** The post, as the old wall drew it: owls in flight and letters to everyone; sealed letters stay sealed. */
-export function WallPost({ post }: { post: OwleryPanelBlock | null | undefined }) {
+export function WallPost({ post, postName = DEFAULT_BRANDING.postName, postBird = DEFAULT_BRANDING.postBird }: {
+  post: OwleryPanelBlock | null | undefined; postName?: string; postBird?: PostBird;
+}) {
   if (!post || (post.flights.length === 0 && post.broadcasts.length === 0)) return null;
   return (
     <section className="ow-panel-post" aria-label="The post">
@@ -61,8 +65,8 @@ export function WallPost({ post }: { post: OwleryPanelBlock | null | undefined }
         <div className="ow-panel-flights">
           {post.flights.map((flight, index) => (
             <div className="ow-panel-flight" key={`${flight.to}-${index}`}>
-              <FlyingOwl />
-              <span>An owl is winging its way to {flight.to}…</span>
+              {postBird === 'swan' ? <Swan className="ow-fly" /> : <FlyingOwl />}
+              <span>{postBird === 'swan' ? 'A swan' : 'An owl'} is on its way to {flight.to}…</span>
             </div>
           ))}
         </div>
@@ -76,7 +80,7 @@ export function WallPost({ post }: { post: OwleryPanelBlock | null | undefined }
                   is what the wall truly holds. A letter must have words, a drawing or a voice (owlery_letters'
                   CHECK), so one with neither words nor a drawing is a voice letter, and the wall says so. */}
               <LayeredLetter letter={{ ...broadcast, voice: null }} from={broadcast.sender} className="ow-bcast-letter" />
-              {broadcast.body_text === null && broadcast.ink === null ? <p className="ow-panel-voice">Listen to this voice letter in Swan Post.</p> : null}
+              {broadcast.body_text === null && broadcast.ink === null ? <p className="ow-panel-voice">Listen to this voice letter in {postName}.</p> : null}
               <div className="ow-postmark">By {broadcast.carried_by} · {postDay(broadcast.day)}</div>
             </article>
           ))}
@@ -242,7 +246,7 @@ export function houseListBlocks({ panel, groceries, kiosk }: { panel: WallPanel;
           onSubmit={() => { void groceries.add(groceries.draft); }}
         />
       ),
-    <WallPost key="post" post={blocks.owlery} />,
+    <WallPost key="post" post={blocks.owlery} postName={panel.branding?.postName} postBird={panel.branding?.postBird} />,
     <QuillPanelRows key="quill" assignments={blocks.copywork?.assignments ?? []} />,
   ];
 }

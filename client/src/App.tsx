@@ -46,6 +46,8 @@ import { Grocery } from './screens/Grocery.tsx';
 import { Calendar } from './screens/Calendar.tsx';
 import { CalendarKeeper, canOpenCalendarKeeper } from './screens/CalendarKeeper.tsx';
 import { WallSettings } from './screens/wall-settings/WallSettings.tsx';
+import { DEFAULT_BRANDING } from '../../branding.ts';
+import { Swan } from './Swan.tsx';
 import { wallSettingsPage } from './screens/wall-settings/sections.ts';
 import { Music } from './screens/Music.tsx';
 import { Pensieve } from './screens/Pensieve.tsx';
@@ -266,6 +268,9 @@ export function App() {
 
   const wallPage = path === '/panel' || path.startsWith('/panel/');
   usePaintedSeason(wallPage || !seasonHeard ? null : season);
+  useEffect(() => {
+    if (branding?.houseName) document.title = branding.houseName;
+  }, [branding?.houseName]);
 
   function go(next: string) {
     if (showingAlready(next)) return;
@@ -412,7 +417,9 @@ export function App() {
 
   const active = (href: string) => navHrefIsActive(href, path);
   const wallSettings = wallSettingsPage(path, me.role);
-  const visibleNav = nav.filter((item) => item.href !== '/map' && item.href !== '/music');
+  const { houseName, postName, postBird } = { ...DEFAULT_BRANDING, ...branding };
+  const visibleNav = nav.filter((item) => item.href !== '/map' && item.href !== '/music')
+    .map((item) => item.href === '/owlery' ? { ...item, label: postName } : item);
   const { groups: navGroups, keeper: keeperNav } = groupNavigation(visibleNav);
 
   const routed = (door ? (
@@ -423,7 +430,7 @@ export function App() {
     ) : familySlug ? (
       <Profile me={me} slug={familySlug} go={go} />
     ) : path === '/owlery' ? (
-      <Owlery me={me} />
+      <Owlery me={me} postName={postName} postBird={postBird} />
     ) : path === '/map' ? (
       <Map />
     ) : path === '/music' && me.role !== 'guest' ? (
@@ -462,7 +469,6 @@ export function App() {
     </HomeDoor>
   );
   const screenKey = `${me.id}|${impersonating?.real.id ?? '-'}|${impersonating?.as.id ?? '-'}|${me.role}|${screenGen}`;
-  const houseName = branding?.houseName ?? 'The Burrow';
 
   return (
     <div className="app">
@@ -473,7 +479,7 @@ export function App() {
       <div className="shell">
         <aside className="side desk-only">
           <p className="wordmark">
-            {houseName === 'The Burrow' ? <>The <span className="drop">Burrow</span></> : houseName}
+            {houseName}
           </p>
           <nav aria-label={houseName} ref={sideDoors}>
             {navGroups.map((group) => (
@@ -486,6 +492,8 @@ export function App() {
             onToggle={togglePerch}
             onLetters={() => { setPerchOpen(false); go('/owlery'); }}
             className="perch-desk desk-only"
+            postName={postName}
+            postBird={postBird}
           />
           <div className="side-foot">
             {keeperNav ? (
@@ -513,10 +521,13 @@ export function App() {
         onToggle={togglePerch}
         onLetters={() => { setPerchOpen(false); go('/owlery'); }}
         className="perch-touch touch-only"
+        postName={postName}
+        postBird={postBird}
       />
 
       <MobileNavigation
         nav={visibleNav}
+        houseName={houseName}
         path={path}
         open={moreOpen}
         onOpenChange={setMoreOpen}
@@ -526,7 +537,7 @@ export function App() {
         }}
       />
       <EarlierCopyLine />
-      {signOutFailed ? <p className="signout-failed" role="alert">The Burrow couldn't sign you out. You're still signed in.</p> : null}
+      {signOutFailed ? <p className="signout-failed" role="alert">You’re still signed in. Try signing out again.</p> : null}
     </div>
   );
 }
@@ -574,12 +585,14 @@ export function SideGroup({
 
 export function MobileNavigation({
   nav,
+  houseName = DEFAULT_BRANDING.houseName,
   path,
   open,
   onOpenChange,
   onNavigate,
 }: {
   nav: NavItem[];
+  houseName?: string;
   path: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -634,7 +647,7 @@ export function MobileNavigation({
 
   return (
     <>
-      <nav className="navbar family-mobile-nav touch-only" aria-label="The Burrow on this device">
+      <nav className="navbar family-mobile-nav touch-only" aria-label={`${houseName} on this device`}>
         {model.pinned.map((item) => {
           const isActive = navHrefIsActive(item.href, path);
           return (
@@ -698,8 +711,8 @@ export function MobileNavigation({
             >
               <span aria-hidden="true" />
             </button>
-            <h2 id="family-more-title">All around The Burrow</h2>
-            <nav className="family-more-nav" aria-label="Every place in The Burrow">
+            <h2 id="family-more-title">All around {houseName}</h2>
+            <nav className="family-more-nav" aria-label={`Every place in ${houseName}`}>
               {[...sheet.groups, ...(sheet.keeper ? [{ id: 'keeper', title: 'Keeper', items: [sheet.keeper] }] : [])].map((group) => (
                 <div className="family-more-group" key={group.id}>
                   {group.title ? <p className="family-more-group-title">{group.title}</p> : null}
@@ -739,12 +752,16 @@ function PerchBell({
   onToggle,
   onLetters,
   className,
+  postName,
+  postBird,
 }: {
   data: PerchState | null;
   open: boolean;
   onToggle: () => void;
   onLetters: () => void;
   className: string;
+  postName: string;
+  postBird: 'swan' | 'owl';
 }) {
   const letters = data?.letters ?? 0;
   const waiting = letters > 0;
@@ -753,21 +770,20 @@ function PerchBell({
       <button
         className="perch-trigger"
         type="button"
-        aria-label={waiting ? 'Open The Perch; something waits' : 'Open The Perch; all is well'}
+        aria-label={`${postName} mail, ${waiting ? `${letters} waiting` : 'none waiting'}`}
         aria-expanded={open}
         onClick={onToggle}
       >
-        <span className="perch-branch" aria-hidden="true">
-          {waiting ? <Icon name="owl" className="i perch-owl" /> : null}
-        </span>
+        {postBird === 'swan' ? <Swan className="perch-bird" /> : <Icon name="owl" className="i perch-bird" />}
+        <span>{postName} · Mail{waiting ? ` (${letters})` : ''}</span>
       </button>
       {open ? (
         <div className="perch-popover">
           {letters > 0 ? (
             <button className="perch-line perch-letter-line" type="button" onClick={onLetters}>
               {letters === 1
-                ? '1 letter waits in Swan Post'
-                : `${letters} letters wait in Swan Post`}
+                ? `1 letter waits in ${postName}`
+                : `${letters} letters wait in ${postName}`}
             </button>
           ) : (
             <p className="perch-line">Nothing waits. All is well.</p>

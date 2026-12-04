@@ -6,6 +6,8 @@
 
 import { musicFailure, MusicRequestError } from './music-errors.ts';
 import { ANSWERED_AS_HEADER } from '../../shared/answered-as.ts';
+import type { HouseBranding } from '../../branding.ts';
+export type { HouseBranding } from '../../branding.ts';
 import {
   admit, arrived, captured, capturing, carriesOwnCredential, documentRetired, identityEpoch, refused, sending, sessionWriteEnded,
   settled, setRefresher, ticket, unreachable, wrote, type Sending,
@@ -102,11 +104,6 @@ export type PrayerWeek = {
   people: Array<{ person: string; days: PrayerWeekDay[] }>;
 };
 
-export type HouseBranding = {
-  houseName: string;
-  dailyTitle: string;
-  coinName: string;
-};
 
 export type SessionPayload = {
   user: Person | null;
@@ -2140,7 +2137,7 @@ export type PensieveSlide = { year: number; ago: string; people: string[]; place
  */
 export type WallPerson = { id: string; name: string; names: string[]; face: string | null };
 /**
- * The Daily Burrow's settings (F5, ISC-49, ISC-113, ISC-154): the night hours as HH:MM in the house's zone,
+ * The Daily Aerie's settings (F5, ISC-49, ISC-113, ISC-154): the night hours as HH:MM in the house's zone,
  * and which of today's slides move, each with its wall-only motion route.
  */
 export type PensieveFront = { rest: { from: string; to: string }; live: { src: string; motion: string; slide?: PensieveSlide }[] };

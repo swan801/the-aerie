@@ -78,7 +78,7 @@ const PATH = 'pensieve/people.md';
 const HEAD = [
   '# Pensieve: who is who in the photos',
   '',
-  'Every photo and video lives in the house Immich. The Burrow keeps only this',
+  'Every photo and video lives in the house Immich. This app keeps only this',
   'list, which says which person Immich recognises is which person in the family.',
   '',
   '| Immich person | Name in Immich | Burrow person |',

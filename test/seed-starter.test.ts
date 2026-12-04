@@ -16,10 +16,40 @@ import {
   readFamilyConfig,
   resolveFamilyConfigPath,
   seed,
+  seedStudyUnits,
+  userId,
 } from '../server/seed.ts';
+import { upsertNote } from '../server/modules/scriptorium/index.ts';
 import { resetFamily } from '../tools/reset-family.ts';
 
 const ROOT = join(import.meta.dir, '..');
+
+test('the two Study subjects provision the active deck store without replacing existing work', () => {
+  using db = openDb(':memory:', allMigrations());
+  const config = readFamilyConfig(join(ROOT, 'data/family.json'));
+  seed(db);
+  seedStudyUnits(db, config);
+  const math = db.query<{ id: string }, []>("SELECT id FROM decks WHERE slug = 'math'").get()!;
+  expect(db.query("SELECT name FROM decks WHERE slug = 'language-arts'").get()).toEqual({ name: 'Language Arts' });
+  expect(db.query('SELECT user_id FROM deck_members WHERE deck_id = ? AND user_id = ?').get(math.id, userId('Maya'))).not.toBeNull();
+  upsertNote(db, math.id, { kind: 'basic', prompt: 'Two plus two?', text: 'Four.' });
+
+  seedStudyUnits(db, { ...config, studyUnits: ['History', 'Literature'] });
+  seedStudyUnits(db, { ...config, studyUnits: ['History', 'Literature'] });
+  expect(db.query("SELECT name FROM decks WHERE slug IN ('history', 'literature') ORDER BY slug").all()).toEqual([
+    { name: 'History' }, { name: 'Literature' },
+  ]);
+  expect(db.query('SELECT text FROM notes WHERE deck_id = ?').get(math.id)).toEqual({ text: 'Four.' });
+
+  db.query("INSERT INTO scriptorium_switch VALUES (1, '2026-12-03T00:00:00Z', 'test', 'test', 'test', '{}')").run();
+  seedStudyUnits(db, { ...config, studyUnits: ['Math', 'Science'] });
+  expect(db.query('SELECT name FROM scriptorium_decks ORDER BY name').all()).toEqual([
+    { name: 'Math' }, { name: 'Science' },
+  ]);
+  expect(db.query(`SELECT m.user_id FROM scriptorium_deck_members m
+    JOIN scriptorium_decks d ON d.id = m.deck_id JOIN scriptorium_deck_options o ON o.deck_id = d.id
+    WHERE d.slug = 'science' AND m.user_id = ?`).get(userId('Maya'))).not.toBeNull();
+});
 
 describe('ISC-7, ISC-46, ISC-49 seed starter, pronouns, family.local.json, and safe reset-family', () => {
   test('data/esv.json is absent and seed() populates family, pronouns, public-domain verses, and catechism', () => {

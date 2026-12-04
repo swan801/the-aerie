@@ -116,8 +116,8 @@
 .cal-viewtoggle {
   display: grid;
   min-width: 0;
-  max-width: 240px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 300px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
 }
 
@@ -136,12 +136,22 @@
 }
 
 .cal-view[aria-pressed="true"] {
-  background-color: var(--surface-2);
-  color: var(--ink);
-  border: 3px double var(--ink);
+  background-color: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
   font-weight: 700;
   text-decoration: underline;
 }
+
+.cal-agenda { padding: var(--card-padding); color: var(--ink); }
+.cal-schedule {
+  padding: clamp(8px, 2vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+.cal-schedule .cal-month-title, .cal-schedule .cal-weekday { color: var(--ink); }
 
 .cal-view:focus-visible {
   outline: 2px solid var(--line);

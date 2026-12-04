@@ -271,7 +271,7 @@ describe('ISC-113 to ISC-115: the pills in the header', () => {
     expect(html).toMatch(/--p:23/);
     const now = new Date('2026-11-21T20:34:10Z');
     const header = renderToStaticMarkup(createElement(TimersShow, { state: st }, createElement(WallHeader, { now, lost: null })));
-    const word = header.indexOf('THE BURROW');
+    const word = header.indexOf('THE AERIE');
     const pill = header.indexOf('data-timers="pill"');
     const clock = header.indexOf('wall-clock');
     expect(word).toBeGreaterThanOrEqual(0);
@@ -1090,7 +1090,7 @@ describe('ISC-140, ISC-141: an alarm nobody stops', () => {
     expect(html).toMatch(/rang at \d{1,2}:\d{2} (AM|PM) · tap to put away/);
     const now = new Date(st.now);
     const header = renderToStaticMarkup(createElement(TimersShow, { state: st }, createElement(WallHeader, { now, lost: null })));
-    const word = header.indexOf('THE BURROW');
+    const word = header.indexOf('THE AERIE');
     const notice = header.indexOf('data-timers="missed"');
     const clock = header.indexOf('wall-clock');
     expect(notice).toBeGreaterThan(word);
@@ -1215,7 +1215,7 @@ describe('ISC-95 for timers: a timer\'s name is something a person said', () => 
     expect(timersHoldReload(quiet.state())).toBe(false);
     const now = new Date('2026-11-21T20:34:10Z');
     const html = renderToStaticMarkup(createElement(WallHeader, { now, lost: null }));
-    expect(html).toBe('<header class="wall-header" data-wall-card="header"><div class="wall-word">THE BURROW<small>FAMILY PORTAL</small></div><div class="wall-when"><div class="wall-date">Saturday 21 November</div><div class="wall-clock">2:34<span>PM</span></div></div></header>');
+    expect(html).toBe('<header class="wall-header" data-wall-card="header"><div class="wall-word">THE AERIE<small>FAMILY PORTAL</small></div><div class="wall-when"><div class="wall-date">Saturday 21 November</div><div class="wall-clock">2:34<span>PM</span></div></div></header>');
     // A bridge with no feed behind it sends nothing and never throws.
     const bridge = createFeedBridge();
     expect(bridge.send('stop_timer_ringing')).toBe(false);

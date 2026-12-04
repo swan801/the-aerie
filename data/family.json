@@ -1,7 +1,10 @@
 {
-  "houseName": "The Burrow",
-  "dailyTitle": "The Daily Burrow",
-  "coinName": "Burrow Koin",
+  "houseName": "The Aerie",
+  "dailyTitle": "The Daily Aerie",
+  "coinName": "Aerie Koin",
+  "postName": "Swan Post",
+  "postBird": "swan",
+  "studyUnits": ["Math", "Language Arts"],
   "members": [
     {
       "name": "Alex",

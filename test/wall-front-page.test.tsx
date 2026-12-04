@@ -121,7 +121,7 @@ describe('when it is up', () => {
     expect(shell).toContain('<FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />');
     // Up, it carries its masthead, the date and a lead photograph from this day in an earlier year.
     const html = draw();
-    expect(html).toContain('alt="The Daily Burrow"');
+    expect(html).toContain('<h1 class="wall-front-title">The Daily Aerie</h1>');
     expect(text(html)).toContain('Sunday, November 22, 2026');
     expect(html).toContain(`src="${SLIDES[0]!.src}"`);
     expect(text(html)).toContain('Eight Years Ago Today');

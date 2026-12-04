@@ -4,6 +4,8 @@ import { openDb, defaultDbPath, type DB } from './db.ts';
 import { allMigrations } from './modules/index.ts';
 import {
   addMember,
+  createDeck,
+  deckIdentity,
   ensureStates,
   ensureVerseStates,
   upsertDeck,
@@ -12,6 +14,11 @@ import {
 import { did, now, slugify } from './lib/ids.ts';
 import { setSecret } from './auth.ts';
 import { seedTasks } from './modules/tasks/seed.ts';
+import { DEFAULT_BRANDING, type HouseBranding } from '../branding.ts';
+import { studySwitched } from './modules/scriptorium/study/state.ts';
+import { addDeckMember, getDeckBySlug, insertDeck, setDeckOptions } from './modules/scriptorium/study/store.ts';
+import { stockOptions } from './modules/scriptorium/study/routes.ts';
+export type { HouseBranding } from '../branding.ts';
 
 function repoRoot(): string {
   return resolve(import.meta.dir, '..');
@@ -70,20 +77,12 @@ export type SeedUser = {
   earnsKoin?: boolean;
 };
 
-export type FamilyConfig = {
-  houseName: string;
-  dailyTitle: string;
-  coinName: string;
+export type FamilyConfig = HouseBranding & {
+  studyUnits: readonly [string, string];
   members: SeedUser[];
   zones: [string, string[]][];
   habits: [string, number, number][];
   shop: [string, number][];
-};
-
-export type HouseBranding = {
-  houseName: string;
-  dailyTitle: string;
-  coinName: string;
 };
 
 export function readFamilyConfig(configPath = resolveFamilyConfigPath()): FamilyConfig {
@@ -91,9 +90,12 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
     members?: (Partial<SeedUser> & { role?: RawFamilyRole; pronoun?: string | null })[];
   };
   return {
-    houseName: typeof raw.houseName === 'string' && raw.houseName.trim() ? raw.houseName.trim() : 'The Burrow',
-    dailyTitle: typeof raw.dailyTitle === 'string' && raw.dailyTitle.trim() ? raw.dailyTitle.trim() : 'The Daily Burrow',
-    coinName: typeof raw.coinName === 'string' && raw.coinName.trim() ? raw.coinName.trim() : 'Burrow Koin',
+    houseName: brandText(raw.houseName, DEFAULT_BRANDING.houseName),
+    dailyTitle: brandText(raw.dailyTitle, DEFAULT_BRANDING.dailyTitle),
+    coinName: brandText(raw.coinName, DEFAULT_BRANDING.coinName),
+    postName: brandText(raw.postName, DEFAULT_BRANDING.postName),
+    postBird: raw.postBird === 'owl' ? 'owl' : DEFAULT_BRANDING.postBird,
+    studyUnits: readStudyUnits(raw.studyUnits),
     members: (raw.members ?? []).map((m, idx) => {
       const pronoun = normalizePronoun(m.pronoun);
       return {
@@ -118,12 +120,60 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
   };
 }
 
+function brandText(value: unknown, fallback: string): string {
+  return typeof value === 'string' ? value.trim() || fallback : fallback;
+}
+
+function readStudyUnits(value: unknown): readonly [string, string] {
+  if (value === undefined) return ['Math', 'Language Arts'];
+  if (!Array.isArray(value) || value.length !== 2 ||
+    value.some((name) => typeof name !== 'string' || name.trim().length > 80 || /[\r\n\u2028\u2029]/.test(name))) {
+    throw new Error('studyUnits must contain two subject names of at most 80 characters each.');
+  }
+  const first = value[0].trim();
+  const second = value[1].trim();
+  const a = deckIdentity(first).slug;
+  const b = deckIdentity(second).slug;
+  if (!a || !b || a === b) throw new Error('studyUnits needs two distinct subject names with letters or numbers.');
+  return [first, second];
+}
+
+/** Provision a subject once. A different subject gets a different deck and schedule. */
+export function seedStudyUnits(db: DB, config = readFamilyConfig()): void {
+  const activeLearner = db.query(
+    "SELECT 1 FROM users WHERE id = ? AND disabled_at IS NULL AND role IN ('admin', 'member')",
+  );
+  db.transaction(() => {
+    const learners = config.members.filter((member) => member.deck)
+      .map((member) => userId(member.name)).filter((id) => activeLearner.get(id));
+    if (learners.length === 0) return;
+    const switched = studySwitched(db);
+    for (const name of config.studyUnits) {
+      const { slug } = deckIdentity(name);
+      if (switched) {
+        if (getDeckBySlug(db, slug)) continue;
+        const at = now();
+        const deck = insertDeck(db, { name, kind: 'plain', sort: 0, createdBy: null, at });
+        setDeckOptions(db, deck.id, stockOptions(null, at));
+        for (const learner of learners) addDeckMember(db, deck.id, learner, null, at);
+      } else {
+        if (db.query('SELECT 1 FROM decks WHERE slug = ?').get(slug)) continue;
+        const id = createDeck(db, name);
+        for (const learner of learners) addMember(db, id, learner);
+      }
+    }
+  }).immediate();
+}
+
 export function readBranding(configPath?: string): HouseBranding {
   const cfg = readFamilyConfig(configPath);
   return {
     houseName: process.env.BURROW_HOUSE_NAME?.trim() || cfg.houseName,
     dailyTitle: process.env.BURROW_DAILY_TITLE?.trim() || cfg.dailyTitle,
     coinName: process.env.BURROW_COIN_NAME?.trim() || cfg.coinName,
+    postName: process.env.BURROW_POST_NAME?.trim() || cfg.postName,
+    postBird: process.env.BURROW_POST_BIRD === 'owl' ? 'owl'
+      : process.env.BURROW_POST_BIRD === 'swan' ? 'swan' : cfg.postBird,
   };
 }
 
@@ -384,7 +434,7 @@ if (import.meta.main) {
   if (issued.length) {
     const credentialsPath = initialCredentialsPath(dbPath);
     const body =
-      `The Burrow — first-run sign-ins, generated ${now()}\n\n` +
+      `${readBranding().houseName} — first-run sign-ins, generated ${now()}\n\n` +
       `Deliver these passwords securely, then delete this file. They are hashed in the database;\n` +
       `this is the only plain copy. Change any of them with:\n` +
       `  bun server/seed.ts --set-secret <name> <secret>\n\n` +
