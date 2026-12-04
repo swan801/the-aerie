@@ -14,7 +14,7 @@ import {
   runPanelGroceryAdd,
 } from '../client/src/screens/Panel.tsx';
 import { createWallGroceryList, WallGroceries } from '../client/src/wall/views/WallDay.tsx';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { COOKIE } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { seedUsers, userId } from '../server/seed.ts';
@@ -34,12 +34,14 @@ type GroceryFamilyState = {
 const ROOT = join(import.meta.dir, '..');
 const PANEL = '/api/panel/m/grocery';
 let tmp: string;
+const { createApp, closeDatabases } = databaseHandles();
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-grocery-panel-'));
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 

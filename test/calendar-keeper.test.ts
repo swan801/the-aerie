@@ -12,9 +12,109 @@ import {
   setCalendarFetch,
 } from '../server/modules/calendar/google.ts';
 import { feedRow, seedFeeds } from '../server/modules/calendar/feeds.ts';
+import { exportWallCalendarVisibility, restoreWallCalendarVisibility } from '../server/modules/calendar/wall-calendar-visibility.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
 const NOW = Date.parse('2026-08-29T19:00:00Z');
+
+test('localhost Google consent binds the callback to the administrator session and saves a read-only connection', async () => {
+  clearEnv();
+  const previousId = process.env.BURROW_CAL_WEB_CLIENT_ID;
+  const previousSecret = process.env.BURROW_CAL_WEB_CLIENT_SECRET;
+  process.env.BURROW_CAL_WEB_CLIENT_ID = 'local-test-client';
+  process.env.BURROW_CAL_WEB_CLIENT_SECRET = 'local-test-secret';
+  const app = freshApp();
+  try {
+    const url = 'http://localhost:7780';
+    const keeper = sessionFor(app, 'Alex');
+    const start = await app.fetch(new Request(`${url}/api/m/calendar/google/start`, {
+      method: 'POST', headers: { cookie: keeper, host: 'localhost:7780', origin: url },
+    }));
+    expect(start.status).toBe(200);
+    const auth = new URL((await start.json()).url);
+    expect(auth.searchParams.get('scope')).toBe(READONLY_SCOPE);
+    expect(auth.searchParams.get('code_challenge_method')).toBe('S256');
+    const callback = new URL(auth.searchParams.get('redirect_uri')!);
+    callback.searchParams.set('state', auth.searchParams.get('state')!);
+    callback.searchParams.set('code', 'sample-code');
+    const finish = (cookie: string, mode = 'navigate') => app.fetch(new Request(callback, {
+      headers: { cookie, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': mode, 'sec-fetch-dest': 'document' },
+    }));
+    let exchanges = 0;
+    setCalendarFetch(async (input, init) => {
+      if (String(input) === TOKEN_URL) {
+        const body = new URLSearchParams(String(init?.body));
+        if (body.get('grant_type') === 'authorization_code') {
+          exchanges++;
+          expect(body.get('code')).toBe('sample-code');
+          expect(body.get('redirect_uri')).toBe(`${url}/api/m/calendar/google/callback`);
+          return Response.json({ refresh_token: 'sample-refresh', scope: READONLY_SCOPE });
+        }
+        expect(body.get('refresh_token')).toBe('sample-refresh');
+        return Response.json({ access_token: 'sample-access', scope: READONLY_SCOPE });
+      }
+      return Response.json(String(input).endsWith('/calendars/primary') ? { id: 'sample@example.invalid' } : { items: [] });
+    });
+    expect((await finish(keeper, 'cors')).status).toBe(403);
+    expect((await finish(sessionFor(app, 'Alex'))).headers.get('location')).toBe('/calendar/keeper?google=failed');
+    expect(exchanges).toBe(0);
+    expect((await finish(keeper)).headers.get('location')).toBe('/calendar/keeper?google=connected');
+    expect((await finish(keeper)).headers.get('location')).toBe('/calendar/keeper?google=failed');
+    expect(exchanges).toBe(1);
+    const row = app.db.query<{ token: string }, []>('SELECT token FROM calendar_google_connection').get();
+    expect(row?.token).toBeTruthy();
+    expect(row?.token).not.toContain('sample-refresh');
+    const status = await app.fetch(new Request(`${url}/api/m/calendar/google/status`, { headers: { cookie: keeper } }));
+    expect(await status.json()).toEqual({ available: true, connected: true });
+  } finally {
+    app.db.close();
+    if (previousId === undefined) delete process.env.BURROW_CAL_WEB_CLIENT_ID;
+    else process.env.BURROW_CAL_WEB_CLIENT_ID = previousId;
+    if (previousSecret === undefined) delete process.env.BURROW_CAL_WEB_CLIENT_SECRET;
+    else process.env.BURROW_CAL_WEB_CLIENT_SECRET = previousSecret;
+  }
+});
+
+test('the Keeper can hide a calendar on the wall without removing its portal events', async () => {
+  const app = freshApp();
+  const restored = freshApp();
+  try {
+    const now = Date.now();
+    const insert = app.db.query(`INSERT INTO calendar_events
+      (id, feed_id, title, all_day, start_at, end_at, updated_at)
+      VALUES (?, ?, ?, 0, ?, ?, ?)`);
+    for (const feed of ['family', 'work']) {
+      insert.run(`${feed}:visibility`, feed, feed, now, now + 30_000, new Date(now).toISOString());
+    }
+    const url = 'http://burrow.local';
+    const change = (cookie: string, visible: boolean) => app.fetch(new Request(`${url}/api/m/calendar/wall-visibility/work`, {
+      method: 'PUT',
+      headers: { cookie, origin: url, host: 'burrow.local', 'content-type': 'application/json' },
+      body: JSON.stringify({ visible }),
+    }));
+    const keeper = sessionFor(app, 'Alex');
+    expect((await change(sessionFor(app, 'Nora'), false)).status).toBe(403);
+    expect(await (await change(keeper, false)).json()).toEqual({ family: true, work: false });
+
+    const panel = await (await app.fetch(new Request(`${url}/api/panel`))).json();
+    expect(panel.blocks.calendar.events.map((event: { id: string }) => event.id)).toEqual(['family:visibility']);
+    expect(panel.blocks.calendar.pill).toBeNull();
+    for (const view of ['week', 'month']) {
+      const response = await app.fetch(new Request(`${url}/api/panel/m/calendar/${view}`));
+      expect(response.status).toBe(200);
+      expect((await response.json()).events.map((event: { id: string }) => event.id)).toEqual(['family:visibility']);
+    }
+    const portal = await app.fetch(new Request(`${url}/api/m/calendar/today`, { headers: { cookie: keeper } }));
+    expect((await portal.json()).events.map((event: { id: string }) => event.id)).toContain('work:visibility');
+    restoreWallCalendarVisibility(restored.db, exportWallCalendarVisibility(app.db));
+    expect(exportWallCalendarVisibility(restored.db)).toEqual(exportWallCalendarVisibility(app.db));
+    expect(await (await change(keeper, true)).json()).toEqual({ family: true, work: true });
+    expect(exportWallCalendarVisibility(app.db)).toEqual([]);
+  } finally {
+    app.db.close();
+    restored.db.close();
+  }
+});
 
 const ENV = [
   'BURROW_CAL_CLIENT_ID',

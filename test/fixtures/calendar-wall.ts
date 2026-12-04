@@ -142,6 +142,7 @@ export function configureWall(): void {
 
 let realFetch: typeof fetch | null = null;
 let dir: string | null = null;
+const databases: ReturnType<typeof createApp>['db'][] = [];
 
 export function wallHouse(opts: { connected?: boolean; allow?: boolean } = {}) {
   for (const name of ENV) delete process.env[name];
@@ -156,6 +157,7 @@ export function wallHouse(opts: { connected?: boolean; allow?: boolean } = {}) {
   setCalendarFetch(google.fetch);
   dir ??= mkdtempSync(join(tmpdir(), 'burrow-wall-write-'));
   const app = createApp(join(dir, `${rid('wall')}.sqlite`));
+  databases.push(app.db);
   seedUsers(app.db);
   seedFeeds(app.db, Date.now());
   if (opts.connected !== false) {
@@ -202,6 +204,7 @@ export function cleanupWall(): void {
 }
 
 export function removeWallDir(): void {
+  for (const db of databases.splice(0)) db.close();
   if (dir) rmSync(dir, { recursive: true, force: true });
   dir = null;
 }

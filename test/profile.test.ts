@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { COOKIE } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { claimOwl, sendLetter } from '../server/modules/owlery/index.ts';
@@ -14,6 +14,7 @@ import { formatJoined, lettersBetween } from '../client/src/screens/Profile.tsx'
 
 type App = ReturnType<typeof createApp>;
 let tmp: string;
+const { createApp, closeDatabases } = databaseHandles();
 
 function freshApp(): App {
   return createApp(join(tmp, `${rid('profile-app')}.sqlite`));
@@ -69,6 +70,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -182,11 +184,11 @@ describe('family profile privacy contracts', () => {
     expect(familySendState('me', 'me', { kind: 'loading' })).toEqual({ kind: 'none' });
     expect(familySendState('me', 'leo', { kind: 'loading' })).toEqual({
       kind: 'disabled',
-      label: 'The Owlery is opening…',
+      label: 'Swan Post is opening…',
     });
     expect(familySendState('me', 'leo', { kind: 'failed' })).toEqual({
       kind: 'disabled',
-      label: 'The Owlery could not open — try again soon',
+      label: 'Swan Post could not open. Try again soon.',
     });
     expect(familySendState('me', 'leo', { kind: 'ready', mailbox: unclaimed })).toEqual({
       kind: 'send',

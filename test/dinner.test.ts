@@ -9,9 +9,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createElement } from 'react';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { COOKIE, createUser, mintToken, setGrants } from '../server/auth.ts';
-import { openDb, type DB } from '../server/db.ts';
+import type { DB } from '../server/db.ts';
 import { collectExport, writeExport } from '../server/export.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { PAT_HOUSE_SCOPES } from '../server/lib/pat.ts';
@@ -35,8 +35,12 @@ const TODAY = '2026-11-22';
 const M = '/api/m/grocery';
 
 let tmp: string;
+const { createApp, openDb, closeDatabases } = databaseHandles();
 beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'burrow-dinner-')); });
-afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+afterAll(() => {
+  closeDatabases();
+  rmSync(tmp, { recursive: true, force: true });
+});
 afterEach(() => { setDinnerClock(); setDinnerSectionClock(); });
 
 function freshApp(): App {

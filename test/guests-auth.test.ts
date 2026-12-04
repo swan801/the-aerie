@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import {
   COOKIE,
   createUser,
@@ -26,6 +26,7 @@ import { seedUsers, userId } from '../server/seed.ts';
 type App = ReturnType<typeof createApp>;
 
 let tmp: string;
+const { createApp, closeDatabases } = databaseHandles();
 
 function freshApp(): App {
   const app = createApp(join(tmp, `${rid('guest-auth')}.sqlite`));
@@ -96,6 +97,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 

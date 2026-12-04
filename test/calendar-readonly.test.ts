@@ -29,7 +29,7 @@ type Source = { path: string; body: string };
 function sources(): Source[] {
   const out: Source[] = [];
   for (const rel of new Bun.Glob('**/*.ts').scanSync({ cwd: MODULE_DIR })) {
-    out.push({ path: rel, body: readFileSync(join(MODULE_DIR, rel), 'utf8') });
+    out.push({ path: rel.replaceAll('\\', '/'), body: readFileSync(join(MODULE_DIR, rel), 'utf8') });
   }
   return out;
 }
@@ -46,7 +46,7 @@ function sources(): Source[] {
 function stripComments(body: string): string {
   return body
     .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
+    .split(/\r?\n/)
     // Only a `//` that is not part of a `://` scheme starts a comment.
     .map((line) => line.replace(/(^|[^:])\/\/.*$/, '$1'))
     .join('\n');
@@ -268,7 +268,7 @@ describe('the grant itself is checked, on every refresh', () => {
   test('the mint tool asks for one scope, so nothing legitimate is refused', () => {
     const tool = readFileSync(join(ROOT, 'tools', 'calendar-auth.ts'), 'utf8');
     const line = tool
-      .split('\n')
+      .split(/\r?\n/)
       .find((text) => text.includes("searchParams.set('scope'"));
     expect(line).toBe("  url.searchParams.set('scope', scopeFor(opts.mode ?? 'read'));");
     // One `scope` set, nowhere else, and never appended to.
@@ -392,7 +392,9 @@ describe('two talkers: google.ts reads, write/writer.ts writes, and nothing else
   }
 
   test('across all of server/, only calendar/write/* imports the writer, and only it and google.ts name googleFetch', () => {
-    const files = [...new Bun.Glob('**/*.ts').scanSync({ cwd: SERVER })].map((path) => ({ path, body: readFileSync(join(SERVER, path), 'utf8') }));
+    const files = [...new Bun.Glob('**/*.ts').scanSync({ cwd: SERVER })].map((path) => ({
+      path: path.replaceAll('\\', '/'), body: readFileSync(join(SERVER, path), 'utf8'),
+    }));
     expect(files.length).toBeGreaterThan(100);
     expect(files.filter(({ path }) => path.startsWith('modules/calendar/write/')).length).toBeGreaterThan(3);
     expect(serverReach(files)).toEqual([]);

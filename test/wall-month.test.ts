@@ -19,7 +19,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test }
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { rid } from '../server/lib/ids.ts';
 import { calendar } from '../server/modules/calendar/index.ts';
 import { seedFeeds } from '../server/modules/calendar/feeds.ts';
@@ -75,6 +75,7 @@ const ENV = [
 ] as const;
 
 let tmp: string;
+const { createApp, closeDatabases } = databaseHandles();
 /** What the suite found in each variable it changes, put back as found, unset included. */
 const saved = new Map<string, string | undefined>();
 type App = ReturnType<typeof createApp>;
@@ -122,6 +123,7 @@ afterAll(() => {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
   }
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 

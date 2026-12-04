@@ -25,6 +25,7 @@ import { cacheForget, cacheKey, cacheRead, cacheWrite, imageType } from './cache
 import { assetImage, assetInfo, immichConfig, personFace, videoPlayback, type ImmichConfig } from './immich.ts';
 import { uuid, visible } from './items.ts';
 import { knownPerson } from './view.ts';
+import { sameImmichConnection } from './connection.ts';
 
 export const VERDICT_MS = 5 * 60 * 1000;
 /** On the wall's login-free route, how long the last answer stands, from when Immich gave it, while Immich cannot be asked. */
@@ -59,11 +60,13 @@ async function verdictFor(db: DB, cfg: ImmichConfig, id: string, signal?: AbortS
   try {
     info = await assetInfo(cfg, id, signal);
   } catch {
+    if (!sameImmichConnection(cfg, immichConfig(db))) return null;
     if (!known) return null;
     if (graceMs === undefined) return { ...known, leftMs: VERDICT_MS };
     const left = known.at + graceMs - now;
     return left > 0 ? { ...known, leftMs: Math.min(VERDICT_MS, left) } : null;
   }
+  if (!sameImmichConnection(cfg, immichConfig(db))) return null;
   const asset = info as { id?: unknown; type?: unknown } | null;
   const fresh: Verdict = {
     show: !!asset && uuid(asset.id) === id && visible(asset),
@@ -99,7 +102,7 @@ export async function assetImageResponse(
   db: DB, rawId: unknown, size: 'thumbnail' | 'preview', signal?: AbortSignal, opts: { wall?: boolean } = {},
 ): Promise<Response> {
   const id = uuid(rawId);
-  const cfg = immichConfig();
+  const cfg = immichConfig(db);
   if (!id || !cfg) throw notFound('no such photo');
   const verdict = await verdictFor(db, cfg, id, signal, opts.wall ? WALL_VERDICT_GRACE_MS : undefined);
   if (!verdict?.show || (opts.wall && verdict.video)) throw notFound('no such photo');
@@ -114,7 +117,7 @@ export async function assetImageResponse(
     bytes = null;
   }
   const type = bytes ? imageType(bytes) : null;
-  if (!bytes || !type) throw notFound('no such photo');
+  if (!bytes || !type || !sameImmichConnection(cfg, immichConfig(db))) throw notFound('no such photo');
   cacheWrite(db, key, bytes, type);
   return imageOut(bytes, type, maxAge);
 }
@@ -126,7 +129,7 @@ export async function assetImageResponse(
  * motion read (`motion.ts`) serves a Live Photo's clip only while this holds.
  */
 export async function wallShowsPhoto(db: DB, id: string, signal?: AbortSignal): Promise<boolean> {
-  const cfg = immichConfig();
+  const cfg = immichConfig(db);
   if (!cfg) return false;
   const verdict = await verdictFor(db, cfg, id, signal, WALL_VERDICT_GRACE_MS);
   return !!verdict?.show && !verdict.video;
@@ -135,7 +138,7 @@ export async function wallShowsPhoto(db: DB, id: string, signal?: AbortSignal): 
 /** A named, unhidden person's face. */
 export async function faceResponse(db: DB, rawId: unknown, signal?: AbortSignal): Promise<Response> {
   const person = knownPerson(db, rawId, null);
-  const cfg = immichConfig();
+  const cfg = immichConfig(db);
   if (!person || !cfg) throw notFound('no such person');
   const key = cacheKey('face', person.id);
   const hit = cacheRead(db, key);
@@ -147,7 +150,7 @@ export async function faceResponse(db: DB, rawId: unknown, signal?: AbortSignal)
     bytes = null;
   }
   const type = bytes ? imageType(bytes) : null;
-  if (!bytes || !type) throw notFound('no such person');
+  if (!bytes || !type || !sameImmichConnection(cfg, immichConfig(db))) throw notFound('no such person');
   cacheWrite(db, key, bytes, type);
   return imageOut(bytes, type);
 }
@@ -164,7 +167,7 @@ function rangeOf(value: string | null): string | null {
  */
 export async function videoResponse(db: DB, rawId: unknown, req: Request): Promise<Response> {
   const id = uuid(rawId);
-  const cfg = immichConfig();
+  const cfg = immichConfig(db);
   if (!id || !cfg) throw notFound('no such video');
   const verdict = await verdictFor(db, cfg, id, req.signal);
   if (!verdict?.show || !verdict.video) throw notFound('no such video');

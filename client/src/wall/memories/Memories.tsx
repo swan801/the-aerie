@@ -210,7 +210,7 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
       </div>
 
       <aside className="wall-card wall-mem-side" aria-label="About this photo">
-        <p className="wall-label">The Pensieve</p>
+        <p className="wall-label">Photos</p>
         <p className="wall-mem-yr">{current.year}</p>
         <p className="wall-mem-ago">{current.ago}</p>
         {who ? <p className="wall-mem-who" data-mem-who="" style={{ WebkitLineClamp: nameLines }}>{who}</p> : null}

@@ -123,7 +123,7 @@ describe('ISC-6 the wall\'s source names no outside host', () => {
       'sample.tsx: https://fonts.example.net/f.css',
     ]);
     // A value import is followed and a type-only one is not (oura.ts is reached only by `import type`).
-    const reached = reachable([ENTRY]);
+    const reached = reachable([ENTRY]).map((path) => path.replaceAll('\\', '/'));
     expect(reached.some((f) => f.endsWith('client/src/api.ts')), 'Panel reaches the api client').toBe(true);
     expect(reached.some((f) => f.endsWith('server/modules/cycle/oura.ts')), 'a type-only import brings no code').toBe(false);
   });

@@ -11,9 +11,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Database } from 'bun:sqlite';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { COOKIE } from '../server/auth.ts';
-import { openDb, type DB } from '../server/db.ts';
+import type { DB } from '../server/db.ts';
 import { sha256, rid } from '../server/lib/ids.ts';
 import {
   claimOwl,
@@ -30,6 +30,7 @@ const LIVE_COPY = '/tmp/sample-user/code/burrow/var/live-copy-20260803.sqlite';
 const FIXED_NOW = new Date('2026-08-03T18:00:00.000Z');
 const M = '/api/m/owlery';
 let tmp: string;
+const { createApp, openDb, closeDatabases } = databaseHandles();
 
 type App = ReturnType<typeof createApp>;
 
@@ -93,6 +94,7 @@ beforeAll(() => {
 
 afterAll(() => {
   setSystemTime();
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DB } from '../db.ts';
+import { photoSource } from '../modules/pensieve/connection.ts';
 import {
   currentHomeAssistant as rawCurrentHomeAssistant,
   sharedHomeAssistant as rawSharedHomeAssistant,
@@ -78,6 +79,7 @@ export function isCalendarDemo(db?: DB): boolean {
 /** Pensieve demo mode is active when demo mode is on and no `BURROW_IMMICH_*` credentials or stored sync exist. */
 export function isPensieveDemo(db?: DB): boolean {
   if (!isDemoMode()) return false;
+  if (photoSource(db)) return false;
   if (hasEnv('BURROW_IMMICH_URL', 'BURROW_IMMICH_KEY')) return false;
   if (db) {
     try {

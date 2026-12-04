@@ -108,7 +108,7 @@ describe('a document that never opened (no stamped session answer: an older serv
 });
 
 describe('App wiring', () => {
-  const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
+  const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8').replace(/\r\n/g, '\n');
   const body = (from: string, to: string) => {
     const start = app.indexOf(from);
     expect(start, from).toBeGreaterThan(0);

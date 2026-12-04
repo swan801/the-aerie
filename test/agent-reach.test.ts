@@ -179,7 +179,7 @@ describe('the agent-reach audit', () => {
     expect(ADMIN_ROUTES.every((route) => route.path.startsWith('/api/admin/'))).toBe(true);
   });
 
-  test('a Keeper-bound token reaches everything except core admin, the log, Pat voice doors and Koin phone-only routes', async () => {
+  test('a Keeper-bound token reaches the expected routes', async () => {
     const result = await sweep();
     expect(result.rows.length).toBeGreaterThanOrEqual(MIN_ROUTES);
     expect(result.networkAttempts).toBe(0);
@@ -189,11 +189,16 @@ describe('the agent-reach audit', () => {
     expect(result.grantedKeeperScopes.length).toBe(MODULES.length);
     expect(result.missingKeeperScopes).toEqual([]);
 
-    // Pat's voice doors (PAT_ALONE) and Burrow Koin's phone-only routes
-    // (KOIN_PHONE_ONLY), each with its reason above, are the only additional closed routes.
+    const integrationSessionRoutes = [
+      'GET /api/m/calendar/google/callback',
+      'GET /api/m/pensieve/connection',
+      'POST /api/m/pensieve/connection/test',
+      'PUT /api/m/pensieve/connection',
+    ];
     const closed = result.keeperBlocked.map((row) => `${row.method} ${row.path}`).sort();
     const expected = result.rows
-      .filter(row => isCoreAdmin(row) || isPatAlone(row) || isKoinPhoneOnly(row))
+      .filter(row => isCoreAdmin(row) || isPatAlone(row) || isKoinPhoneOnly(row) ||
+        integrationSessionRoutes.includes(`${row.method} ${row.path}`))
       .map((row) => `${row.method} ${row.path}`)
       .sort();
     expect(expected.length).toBeGreaterThanOrEqual(22);
@@ -203,11 +208,9 @@ describe('the agent-reach audit', () => {
     // The same for KOIN_PHONE_ONLY.
     expect(result.rows.filter(isKoinPhoneOnly).map((row) => `${row.method} ${row.path}`).sort()).toEqual([...KOIN_PHONE_ONLY].sort());
 
-    // Said the other way round, so a bug in the filter above cannot make this
-    // pass by accident: no module route, and no other core route, is closed.
     expect(
       result.keeperBlocked.filter((row) => !isCoreAdmin(row)).map((row) => `${row.method} ${row.path}`).sort(),
-    ).toEqual([
+    ).toEqual([...integrationSessionRoutes,
       'PATCH /api/m/tasks/koin/items/:id',
       'POST /api/m/calendar/countdowns/voice',
       'POST /api/m/calendar/events/voice',
@@ -220,13 +223,13 @@ describe('the agent-reach audit', () => {
       'POST /api/m/tasks/people/:id/pin',
       'PUT /api/m/tasks/koin/pay/:task_id',
       'PUT /api/m/tasks/koin/people/:id',
-    ]);
+    ].sort());
     expect(
       result.rows
         .filter((row) => row.path.startsWith('/api/m/') && !REACHED(row.keeper, row.keeperHidden))
         .map((row) => `${row.method} ${row.path} → ${row.keeper}`)
         .sort(),
-    ).toEqual([
+    ).toEqual([...integrationSessionRoutes.map(route => `${route} → 403`),
       'PATCH /api/m/tasks/koin/items/:id → 403',
       'POST /api/m/calendar/countdowns/voice → 403',
       'POST /api/m/calendar/events/voice → 403',
@@ -239,7 +242,7 @@ describe('the agent-reach audit', () => {
       'POST /api/m/tasks/people/:id/pin → 403',
       'PUT /api/m/tasks/koin/pay/:task_id → 403',
       'PUT /api/m/tasks/koin/people/:id → 403',
-    ]);
+    ].sort());
     // The same controls, by the parents' routes, stay in a parent's agent's reach.
     for (const [method, path] of [['PUT', '/api/m/grocery/dinner/:day'], ['POST', '/api/m/calendar/countdowns']] as const) {
       const row = result.rows.find((candidate) => candidate.method === method && candidate.path === path);

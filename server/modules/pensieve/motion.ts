@@ -52,6 +52,7 @@ import type { PanelApiCtx } from '../../module.ts';
 import { dayOf, tz } from '../calendar/time.ts';
 import { wallShowsPhoto } from './bytes.ts';
 import { cacheDir } from './cache.ts';
+import { photoSource } from './connection.ts';
 import { assetInfo, immichConfig, videoPlayback } from './immich.ts';
 import { uuid, visible } from './items.ts';
 import { onPensieveSynced } from './sync.ts';
@@ -243,6 +244,7 @@ function motionCandidates(db: DB): MotionCandidates {
  * priority order. Queues the others and wakes the worker; never waits for it.
  */
 export function motionLive(db: DB): MotionLiveEntry[] {
+  if (photoSource(db)) return [];
   if (isPensieveDemo(db)) {
     const view = motionCandidates(db);
     const live: MotionLiveEntry[] = [];
@@ -542,6 +544,7 @@ const MOTION = /^\/motion\/([^/]+)$/;
 
 /** The wall's motion read; null passes the request on, so every refusal ends in the wall's usual 404. */
 export async function motionPanelApi({ db, req, ip, method, subPath }: PanelApiCtx): Promise<Response | null> {
+  if (photoSource(db)) return null;
   const match = MOTION.exec(subPath);
   if (method !== 'GET' || !match) return null;
   if (req.headers.has('cf-connecting-ip')) return null;

@@ -23,7 +23,7 @@ import type { TaskPerson } from '../client/src/tasks-client.ts';
 import { ZoneWall } from '../client/src/screens/ZoneWall.tsx';
 import { wallLayer, zoneWallScreen } from '../client/src/zone-mode.ts';
 
-const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 function fakeClock(start = Date.parse('2026-11-21T16:00:00.000Z')) {
   let now = start, seq = 0;

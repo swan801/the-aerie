@@ -2445,7 +2445,7 @@ export function Owlery({ me }: { me: Person }) {
           setReading(null);
           setView('mailbox');
         }
-        setNotice(error instanceof Error ? error.message : 'the Owlery did not open');
+        setNotice(error instanceof Error ? error.message : 'Swan Post did not open');
       });
   }, []);
 
@@ -2596,7 +2596,7 @@ export function Owlery({ me }: { me: Person }) {
   if (view === 'compose' && mailbox?.owl) {
     // The letter this answers could not be read, or is gone: her reply stays where it is, and words say so beside it.
     const beneath = letterFailed === null ? null : letterFailed.gone
-      ? 'The letter this answers is no longer in your Owlery. Your reply is still here.'
+      ? 'The original letter is no longer in Swan Post. Your reply is still here.'
       : 'The letter this answers could not be read just now. Your reply is still here.';
     return (
       <ComposeView
@@ -2677,9 +2677,9 @@ export function Owlery({ me }: { me: Person }) {
 
   if (view === 'claim' || mailbox?.owl === null) {
     return (
-      <main className="touch" aria-label={`${me.name}'s Owlery`}>
-        <h1 className="pvisually-hidden">The Owlery</h1>
-        <Masthead title="The Owlery" sub="first visit" />
+      <main className="touch" aria-label={`${me.name}'s Swan Post`}>
+        <h1 className="pvisually-hidden">Swan Post</h1>
+        <Masthead title="Swan Post" sub="first visit" />
         <div className="pad">
           <form className="card ow-claim" onSubmit={chooseOwl}>
             <fieldset className="ow-fieldset">
@@ -2731,9 +2731,9 @@ export function Owlery({ me }: { me: Person }) {
 
   if (!mailbox?.owl) {
     return (
-      <main className="touch" aria-label={`${me.name}'s Owlery`}>
-        <h1 className="pvisually-hidden">The Owlery</h1>
-        <Masthead title="The Owlery" />
+      <main className="touch" aria-label={`${me.name}'s Swan Post`}>
+        <h1 className="pvisually-hidden">Swan Post</h1>
+        <Masthead title="Swan Post" />
         {notice ? <p className="ow-error ow-load-error" aria-live="polite">{notice}</p> : null}
       </main>
     );
@@ -2746,9 +2746,9 @@ export function Owlery({ me }: { me: Person }) {
     : null;
 
   return (
-    <main className="touch wide" aria-label={`${me.name}'s Owlery`}>
-      <h1 className="pvisually-hidden">The Owlery</h1>
-      <Masthead title="The Owlery" sub={SHORT_DATE(new Date())} />
+    <main className="touch wide" aria-label={`${me.name}'s Swan Post`}>
+      <h1 className="pvisually-hidden">Swan Post</h1>
+      <Masthead title="Swan Post" sub={SHORT_DATE(new Date())} />
       <div className="pad ow-mailbox">
         <div className="ow-column">
           <section className="ow-owlrow" aria-label={`${mailbox.owl.name}'s flight status`}>

@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
-import { openDb, type DB } from '../server/db.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
+import type { DB } from '../server/db.ts';
 import { allMigrations, MODULES, navigation } from '../server/modules/index.ts';
 import { collectExport, writeExport } from '../server/export.ts';
 import { assertNoAnkiRuntime } from '../tools/lib/anki-export-safety.ts';
@@ -78,9 +78,9 @@ const SOURCE_HISTORY_NAMES = /\b(ivl|factor|queue_type|revlog)\b/g;
 function functionSource(src: string, name: string): string {
   const start = src.indexOf(`export function ${name}(`);
   if (start < 0) throw new Error(`no function ${name}`);
-  const end = src.indexOf('\n}\n', start);
-  if (end < 0) throw new Error(`function ${name} has no end`);
-  return src.slice(start, end + 3);
+  const end = /\r?\n}\r?\n/.exec(src.slice(start));
+  if (!end) throw new Error(`function ${name} has no end`);
+  return src.slice(start, start + end.index + end[0].length);
 }
 
 /** The source with readApkgProgress cut out, when it has one; otherwise the source whole. */
@@ -96,6 +96,7 @@ function historyNamesIn(src: string, names: RegExp): string[] {
 const DESIGNED_TEST_VERSE =
   'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform';
 let tmp: string;
+const { createApp, openDb, closeDatabases } = databaseHandles();
 
 function preparedTestVerse(reference: string) {
   const verse = Number(reference.split(':').at(-1));
@@ -231,6 +232,7 @@ beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-test-'));
 });
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -1350,7 +1352,7 @@ describe('authoring', () => {
   // in study/apkg.ts; its one caller is `readProgressFile` in study/import.ts, whose one caller is
   // the progress importer (study/progress.ts). The switch reaches neither.
   test('ISC-78 the switch reader reads no Anki scheduling history; only readApkgProgress does, for the progress importer alone', () => {
-    const server = [...new Bun.Glob('**/*.ts').scanSync({ cwd: join(ROOT, 'server') })];
+    const server = [...new Bun.Glob('**/*.ts').scanSync({ cwd: join(ROOT, 'server') })].map((path) => path.replaceAll('\\', '/'));
     expect(server.length).toBeGreaterThan(5);
     const read = (f: string) => readFileSync(join(ROOT, 'server', f), 'utf8');
     const naming = server.filter((f) => /apkg|anki2|collection\.anki/i.test(read(f))).sort();
@@ -1897,7 +1899,7 @@ describe('containment', () => {
     const out: { p: string; body: string }[] = [];
     for (const root of roots) {
       for (const rel of new Bun.Glob('**/*.{ts,tsx,css,sql}').scanSync({ cwd: join(ROOT, root) })) {
-        out.push({ p: `${root}/${rel}`, body: readFileSync(join(ROOT, root, rel), 'utf8') });
+        out.push({ p: `${root}/${rel.replaceAll('\\', '/')}`, body: readFileSync(join(ROOT, root, rel), 'utf8') });
       }
     }
     return out;

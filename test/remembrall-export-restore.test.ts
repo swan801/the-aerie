@@ -386,7 +386,7 @@ function exportedPaths(dir: string, under = ''): string[] {
   const root = join(dir, under);
   if (!existsSync(root)) return [];
   return readdirSync(root, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? exportedPaths(dir, join(under, e.name)) : [join(under, e.name)],
+    e.isDirectory() ? exportedPaths(dir, join(under, e.name)) : [join(under, e.name).replaceAll('\\', '/')],
   );
 }
 

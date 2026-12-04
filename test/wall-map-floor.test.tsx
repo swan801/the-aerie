@@ -47,7 +47,7 @@ import { canvasToFloor, type Box } from '../client/src/wall/map/marks.ts';
 import { MAP_PLAN } from '../server/modules/map/plan.ts';
 
 const ROOT = join(import.meta.dir, '..');
-const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+const source = (path: string) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 type El = ReactElement<any>;
 
 // ------------------------------------------------------------------ the fixture house

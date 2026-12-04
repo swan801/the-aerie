@@ -328,8 +328,10 @@ export type ReachResult = {
 export async function sweep(): Promise<ReachResult> {
   const unseal = sealTheProcess();
   const tmp = mkdtempSync(join(tmpdir(), 'burrow-agent-reach-'));
+  let appDb: ReturnType<typeof createApp>['db'] | undefined;
   try {
     const app = createApp(join(tmp, 'reach.sqlite'));
+    appDb = app.db;
     seedUsers(app.db);
 
     const keeperPerson = userId('Alex');
@@ -498,6 +500,7 @@ ${table}
       networkAttempts,
     };
   } finally {
+    appDb?.close();
     rmSync(tmp, { recursive: true, force: true });
     unseal();
   }

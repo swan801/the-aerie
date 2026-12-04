@@ -29,11 +29,10 @@ import {
 } from '../server/modules/calendar/feeds.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
-// The mirror's two, since Phase 56 lane D4 the countdowns a parent or Pat added and the hides of those that come by themselves,
-// and since lane H (calendar H1) the wall's own events by id, the adding switch and the write rows.
 const EXPECTED_TABLES = [
   'calendar_countdown_hidden', 'calendar_countdowns', 'calendar_events', 'calendar_feeds',
-  'calendar_wall_events', 'calendar_wall_setting', 'calendar_wall_writes',
+  'calendar_google_connection', 'calendar_wall_events', 'calendar_wall_setting',
+  'calendar_wall_visibility', 'calendar_wall_writes',
 ];
 
 const CALENDAR_ENV = [
@@ -103,7 +102,7 @@ function actor(scopes: string[]): Actor {
 }
 
 describe('The Calendar registers, and unregisters, cleanly', () => {
-  test('brings exactly its seven tables, three migrations (the wall events\' and the countdowns lane\'s among them), and its whole surface', () => {
+  test('registers the calendar tables, migrations, and routes', () => {
     const db = openDb(':memory:', allMigrations());
     const tables = db
       .query<{ name: string }, []>(
@@ -124,7 +123,13 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
       order: 18,
     });
     expect(navigation().find(({ href }) => href === '/calendar')).toEqual(calendar.nav);
-    expect(calendar.migrations.map(({ name }) => name)).toEqual(['calendar/001_schema.sql', 'calendar/002_wall_events.sql', 'calendar/003_countdowns.sql']);
+    expect(calendar.migrations.map(({ name }) => name)).toEqual([
+      'calendar/001_schema.sql',
+      'calendar/002_wall_events.sql',
+      'calendar/003_countdowns.sql',
+      'calendar/090_wall_visibility.sql',
+      'calendar/091_google_connection.sql',
+    ]);
     expect(
       calendar.routes.map(({ method, path, scope, admin }) => ({ method, path, scope, admin })),
     ).toEqual([
@@ -135,6 +140,11 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
       { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true },
+      { method: 'GET', path: '/wall-visibility', scope: 'calendar:read', admin: true },
+      { method: 'GET', path: '/google/status', scope: 'calendar:read', admin: true },
+      { method: 'POST', path: '/google/start', scope: 'calendar:write', admin: true },
+      { method: 'GET', path: '/google/callback', scope: 'calendar:write', admin: true },
+      { method: 'PUT', path: '/wall-visibility/:id', scope: 'calendar:write', admin: true },
       // Lane D4 (Phase 56): a parent's countdowns on a phone, and Pat's one voice door.
       { method: 'GET', path: '/countdowns', scope: 'calendar:read', admin: true },
       { method: 'POST', path: '/countdowns', scope: 'calendar:write', admin: true },

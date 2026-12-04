@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { mintToken, setDisabled } from '../server/auth.ts';
 import { rid } from '../server/lib/ids.ts';
 import { grocery } from '../server/modules/grocery/index.ts';
@@ -26,12 +26,14 @@ const MUTATION_TABLES = [
 ] as const;
 
 let tmp: string;
+const { createApp, closeDatabases } = databaseHandles();
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-grocery-agent-lane-'));
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 

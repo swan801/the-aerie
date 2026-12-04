@@ -34,10 +34,10 @@ export function familySendState(
 ): FamilySendState {
   if (personId === meId) return { kind: 'none' };
   if (state.kind === 'loading') {
-    return { kind: 'disabled', label: 'The Owlery is opening…' };
+    return { kind: 'disabled', label: 'Swan Post is opening…' };
   }
   if (state.kind === 'failed') {
-    return { kind: 'disabled', label: 'The Owlery could not open — try again soon' };
+    return { kind: 'disabled', label: 'Swan Post could not open. Try again soon.' };
   }
   if (state.mailbox.owl && state.mailbox.owl_away) {
     return {

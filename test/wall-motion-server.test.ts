@@ -497,10 +497,10 @@ describe('ISC-50: nothing served can make sound', () => {
 
   test('the real run kills ffmpeg at its deadline', async () => {
     const started = performance.now();
-    const result = await motion.spawnRun(['sleep', '5'], 150);
+    const result = await motion.spawnRun([process.execPath, '-e', 'await Bun.sleep(5000)'], 150);
     expect(result).toEqual({ exit: null, timedOut: true });
     expect(performance.now() - started).toBeLessThan(3000);
-    expect(await motion.spawnRun(['true'], 5000)).toEqual({ exit: 0, timedOut: false });
+    expect(await motion.spawnRun([process.execPath, '-e', 'process.exit(0)'], 5000)).toEqual({ exit: 0, timedOut: false });
   });
 });
 

@@ -69,7 +69,7 @@ import { PANEL_POLL_MS } from '../client/src/wall/home/reader.ts';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
 
 const ROOT = join(import.meta.dir, '..');
-const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+const source = (path: string) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 const CSS = () => source('client/src/wall/views/week/wall-week.css');
 
 /** Tuesday 24 November 2026, 2:34 PM in the house's zone (CST, UTC-6). */

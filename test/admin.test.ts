@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,6 +44,7 @@ let tmp: string;
 
 function freshApp(content = false): App {
   const app = createApp(join(tmp, `${rid('keeper-app')}.sqlite`));
+  databases.push(app.db);
   if (content) seed(app.db);
   else seedUsers(app.db);
   return app;
@@ -136,6 +137,11 @@ beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-admin-test-'));
 });
 
+const databases: ReturnType<typeof createApp>['db'][] = [];
+afterEach(() => {
+  for (const db of databases.splice(0)) db.close();
+});
+
 afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
@@ -223,7 +229,6 @@ describe("the Keeper's Desk is human-only, even to the widest token", () => {
         .query<{ n: number }, []>("SELECT COUNT(*) AS n FROM agent_tokens WHERE revoked_at IS NOT NULL")
         .get()!.n,
     ).toBe(0);
-    app.db.close();
   });
 });
 

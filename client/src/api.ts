@@ -2959,6 +2959,11 @@ export const api = {
     }),
   home: () => call<{ nav: NavItem[]; widgets: HomeWidgets }>('/api/home'),
   pensieveToday: (signal?: AbortSignal) => call<PensieveToday>('/api/m/pensieve/today', { signal }),
+  immichConnection: () => call<{ mode: 'off' | 'own' | 'environment'; url: string | null }>('/api/m/pensieve/connection'),
+  testImmichConnection: (source: { mode: 'own'; url: string; key: string }) =>
+    call<{ ok: true }>('/api/m/pensieve/connection/test', { method: 'POST', body: JSON.stringify(source) }),
+  saveImmichConnection: (source: { mode: 'off' } | { mode: 'own'; url: string; key: string }) =>
+    call<{ mode: 'off' | 'own'; url: string | null }>('/api/m/pensieve/connection', { method: 'PUT', body: JSON.stringify(source) }),
   pensieveSearch: (query: string, signal?: AbortSignal) =>
     call<PensieveSearch>(`/api/m/pensieve/search?q=${encodeURIComponent(query)}`, { signal }),
   pensievePeople: (signal?: AbortSignal) => call<PensievePeople>('/api/m/pensieve/people', { signal }),
@@ -3332,6 +3337,13 @@ export const api = {
   calendarToday: () => call<CalendarDayView>('/api/m/calendar/today'),
   /** Keeper only. */
   calendarKeeper: () => call<CalendarState>('/api/m/calendar/keeper'),
+  calendarGoogleStatus: () => call<{ available: boolean; connected: boolean }>('/api/m/calendar/google/status'),
+  startCalendarGoogleConnection: () => call<{ url: string }>('/api/m/calendar/google/start', { method: 'POST' }),
+  calendarWallVisibility: () => call<Record<CalendarFeedId, boolean>>('/api/m/calendar/wall-visibility'),
+  setCalendarWallVisibility: (id: CalendarFeedId, visible: boolean) =>
+    call<Record<CalendarFeedId, boolean>>(`/api/m/calendar/wall-visibility/${id}`, {
+      method: 'PUT', body: JSON.stringify({ visible }),
+    }),
   /** Keeper only: pause clears the feed's events and stops syncing; resume syncs at once. */
   calendarFeedAction: (id: CalendarFeedId, action: 'pause' | 'resume' | 'sync') =>
     call<CalendarFeed>(`/api/m/calendar/feeds/${id}/${action}`, { method: 'POST' }),

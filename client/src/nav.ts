@@ -63,6 +63,8 @@ export function navIcon(href: string): IconName {
 
 /** Home is called Today everywhere the family reads it. */
 export function navLabel(item: Pick<NavItem, 'href' | 'label'>): string {
+  if (item.href === '/owlery') return 'Swan Post';
+  if (item.href === '/pensieve') return 'Photos';
   return item.href === '/' ? 'Today' : item.label;
 }
 

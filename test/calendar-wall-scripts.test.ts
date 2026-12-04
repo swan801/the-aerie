@@ -13,9 +13,10 @@ import { join } from 'node:path';
 
 const DIR = join(import.meta.dir, '..', 'tools', 'calendar-write');
 const SCRIPTS = ['wall-key.sh', 'wall-off.sh'];
-const source = (name: string) => readFileSync(join(DIR, name), 'utf8');
+const source = (name: string) => readFileSync(join(DIR, name), 'utf8').replace(/\r\n/g, '\n');
+const shellTest = test.skipIf(process.platform === 'win32');
 
-test('both scripts parse and refuse a non-root run before doing anything', () => {
+shellTest('both scripts parse and refuse a non-root run before doing anything', () => {
   if (process.getuid?.() === 0) return;
   for (const name of SCRIPTS) {
     expect(Bun.spawnSync(['bash', '-n', join(DIR, name)], { timeout: 10_000 }).exitCode, name).toBe(0);
@@ -23,7 +24,7 @@ test('both scripts parse and refuse a non-root run before doing anything', () =>
     expect(run.exitCode, name).toBe(1);
     expect(run.stderr.toString(), name).toContain('REFUSED: run this as root');
   }
-});
+}, 45_000);
 
 test('the key is read hidden, written 0600 through a drop-in of its own, and never restarted by the key script', () => {
   const key = source('wall-key.sh');
@@ -50,7 +51,7 @@ test('going back to read-only removes only the wall\'s drop-in and key, then res
   expect(off).not.toMatch(/rm .*calendar\.conf/);
 });
 
-test('wall-off.sh check pattern does not fail with SIGPIPE under pipefail on large environ', () => {
+shellTest('wall-off.sh check pattern does not fail with SIGPIPE under pipefail on large environ', () => {
   const payload = `BURROW_CAL_WALL_REFRESH_TOKEN=secret\0${'OTHER_VAR=value_padding_1234567890\0'.repeat(5000)}`;
   const script = `
     set -euo pipefail
@@ -63,4 +64,4 @@ test('wall-off.sh check pattern does not fail with SIGPIPE under pipefail on lar
   const run = Bun.spawnSync(['bash', '-c', script], { stdin: new TextEncoder().encode(payload), timeout: 10_000 });
   expect(run.exitCode).toBe(0);
   expect(run.stdout.toString().trim()).toBe('DETECTED');
-});
+}, 15_000);

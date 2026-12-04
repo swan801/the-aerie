@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,9 +17,11 @@ type RequestInit = {
 };
 
 let tmp: string;
+const databases: App['db'][] = [];
 
 function freshApp(): App {
   const app = createApp(join(tmp, `${rid('auth-door')}.sqlite`));
+  databases.push(app.db);
   seedUsers(app.db);
   return app;
 }
@@ -90,6 +92,10 @@ const personInput = (overrides: Record<string, unknown> = {}) => ({
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-auth-door-test-'));
+});
+
+afterEach(() => {
+  for (const db of databases.splice(0)) db.close();
 });
 
 afterAll(() => {

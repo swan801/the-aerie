@@ -105,16 +105,14 @@ describe('the export and restore carry ids, people, vias, states and the switch,
     // The voice door writes rows only for a guest account; people.md carries guests, and the restore finds her by name.
     const dir = mkdtempSync(join(tmpdir(), 'burrow-wall-voice-restore-'));
     try {
-      const live = openDb(join(dir, 'live.sqlite'), allMigrations());
-      dbs.push(live);
+      using live = openDb(join(dir, 'live.sqlite'), allMigrations());
       seedUsers(live);
       const pat = createUser(live, { name: 'Pat Fixture', username: 'pat.fixture', role: 'guest', auth_kind: 'password', glyph: 'P' });
       const id = wallIdFor('sheet-key-0000000v');
       live.query("INSERT INTO calendar_wall_events (google_id, added_by, via, state) VALUES (?, ?, 'voice', 'saved')").run(id, pat.id);
       writeExport(live, join(dir, 'export'));
       restore(join(dir, 'export'), join(dir, 'back.sqlite'));
-      const back = openDb(join(dir, 'back.sqlite'), allMigrations());
-      dbs.push(back);
+      using back = openDb(join(dir, 'back.sqlite'), allMigrations());
       const read = (d: typeof live) => d.query('SELECT w.google_id, u.name, u.username, u.role, w.via, w.state FROM calendar_wall_events w JOIN users u ON u.id = w.added_by').all();
       expect(read(back)).toEqual([{ google_id: id, name: 'Pat Fixture', username: 'pat.fixture', role: 'guest', via: 'voice', state: 'saved' }]);
       expect(read(back)).toEqual(read(live));

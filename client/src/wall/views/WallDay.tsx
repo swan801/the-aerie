@@ -76,7 +76,7 @@ export function WallPost({ post }: { post: OwleryPanelBlock | null | undefined }
                   is what the wall truly holds. A letter must have words, a drawing or a voice (owlery_letters'
                   CHECK), so one with neither words nor a drawing is a voice letter, and the wall says so. */}
               <LayeredLetter letter={{ ...broadcast, voice: null }} from={broadcast.sender} className="ow-bcast-letter" />
-              {broadcast.body_text === null && broadcast.ink === null ? <p className="ow-panel-voice">A voice letter: listen to it in the Owlery.</p> : null}
+              {broadcast.body_text === null && broadcast.ink === null ? <p className="ow-panel-voice">Listen to this voice letter in Swan Post.</p> : null}
               <div className="ow-postmark">By {broadcast.carried_by} · {postDay(broadcast.day)}</div>
             </article>
           ))}
@@ -263,10 +263,10 @@ export function WallDay({ panel, onMemories }: { panel: WallPanel; onMemories?: 
           : <p className="wall-pane-empty">The calendar is not on the wall today.</p>}
       </WallFit>
       <div className="wall-day-middle">
-        <WallFit className="wall-day-photos" label="The Pensieve">
+        <WallFit className="wall-day-photos" label="Photos">
           {blocks.pensieve ? <PensieveWallSection block={blocks.pensieve} index={turn} now={now} onOpen={onMemories} />
             // A block for today with no photos says so in its own words; a block the wall does not hold (withheld, not read yet) is not that.
-            : <p className="wall-pane-empty">The Pensieve is not on the wall today.</p>}
+            : <p className="wall-pane-empty">Photos are unavailable on the wall today.</p>}
         </WallFit>
         <WallFit className="wall-day-bread" label="Today's Bread">
           {blocks.devotions ? <BreadPanelSection bread={blocks.devotions} />

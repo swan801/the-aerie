@@ -578,7 +578,7 @@ describe('a girl\'s open list (OpenWallList, TasksWall.tsx)', () => {
 
   test('the open list reads and writes only through its ordered state', () => {
     const wall = readFileSync(join(import.meta.dir, '../client/src/screens/TasksWall.tsx'), 'utf8');
-    const openWallList = /export function OpenWallList[\s\S]*?\n}\n/.exec(wall)?.[0] ?? '';
+    const openWallList = /export function OpenWallList[\s\S]*?\r?\n}\r?\n/.exec(wall)?.[0] ?? '';
     expect(openWallList.length).toBeGreaterThan(500);
     expect(openWallList).not.toContain('revision');
     expect(openWallList).toContain("createWallTaskState<TasksToday>({read:()=>requestNow.current<TasksToday>('/list')");

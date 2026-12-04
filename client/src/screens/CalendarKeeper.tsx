@@ -8,6 +8,7 @@ import {
   type Person,
 } from '../api.ts';
 import { kept } from '../kept.ts';
+import { replaceAddress } from '../navigation.ts';
 import { Masthead } from '../ui.tsx';
 import { agoLabel, clockLabel } from './Calendar.tsx';
 
@@ -63,6 +64,102 @@ export function actionsFor(feed: CalendarFeed): CalendarFeedAction[] {
   if (feed.state === 'not_connected') return [];
   if (feed.state === 'paused') return ['resume'];
   return ['sync', 'pause'];
+}
+
+function WallCalendarSettings({ state }: { state: CalendarState }) {
+  const [visibility, setVisibility] = useState<Record<CalendarFeedId, boolean> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api.calendarWallVisibility()
+      .then((value) => { if (active) setVisibility(value); })
+      .catch((error: unknown) => { if (active) setNotice(message(error)); });
+    return () => { active = false; };
+  }, []);
+
+  async function save(id: CalendarFeedId, visible: boolean) {
+    setSaving(true);
+    setNotice('');
+    try {
+      setVisibility(await api.setCalendarWallVisibility(id, visible));
+      setNotice('Wall calendar updated.');
+    } catch (error) {
+      setNotice(message(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const standalone = nothingConfigured(state);
+  return (
+    <section className="card cal-keeper-feed" aria-labelledby="wall-calendars-heading">
+      <h2 id="wall-calendars-heading">Wall calendars</h2>
+      <p>Choose which calendar events appear on your household’s wall dashboard.</p>
+      {visibility ? ROWS.filter((id) => !standalone || id === 'family').map((id) => (
+        <p key={id}>
+          <label>
+            <input type="checkbox" checked={visibility[id]} disabled={saving}
+              onChange={(event) => void save(id, event.currentTarget.checked)} />
+            {' '}{standalone ? 'Built-in calendar' : state.feeds.find((feed) => feed.id === id)?.label ?? id}
+          </label>
+        </p>
+      )) : null}
+      {notice ? <p role="status">{notice}</p> : null}
+    </section>
+  );
+}
+
+function GoogleCalendarConnection() {
+  const [status, setStatus] = useState<{ available: boolean; connected: boolean } | null>(null);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    const url = new URL(window.location.href);
+    const outcome = url.searchParams.get('google');
+    if (outcome) {
+      url.searchParams.delete('google');
+      replaceAddress(`${url.pathname}${url.search}${url.hash}`);
+      setNotice(outcome === 'connected' ? 'Google Calendar connected.'
+        : outcome === 'pending' ? 'Google Calendar connected. The first sync is pending.'
+          : 'Google Calendar connection did not finish. Try again.');
+    }
+    api.calendarGoogleStatus()
+      .then((value) => { if (active) setStatus(value); })
+      .catch((error: unknown) => { if (active) setNotice(message(error)); });
+    return () => { active = false; };
+  }, []);
+
+  async function connect() {
+    setPending(true);
+    setNotice('');
+    try {
+      const { url } = await api.startCalendarGoogleConnection();
+      window.location.assign(url);
+    } catch (error) {
+      setNotice(message(error));
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="card cal-keeper-feed" aria-labelledby="google-calendar-heading">
+      <h2 id="google-calendar-heading">Google Calendar</h2>
+      {status?.connected ? <p>Your primary Google calendar is connected for viewing.</p>
+        : status?.available ? (
+          <>
+            <p>Connect your primary Google calendar with read-only access.</p>
+            <button className="cal-keeper-action" type="button" disabled={pending} onClick={() => void connect()}>
+              {pending ? 'Opening Google…' : 'Connect Google Calendar'}
+            </button>
+          </>
+        ) : status ? <p>In-app setup is available on localhost when the Web OAuth client is configured.</p> : null}
+      {notice ? <p role="status">{notice}</p> : null}
+    </section>
+  );
 }
 
 const ACTION_LABEL: Record<CalendarFeedAction, string> = {
@@ -150,6 +247,8 @@ export function CalendarKeeperView({
     <main className="cal-keeper">
       <Masthead title="The Calendar" sub="the Keeper's desk — two feeds, read only" />
       <div className="cal-keeper-stack">
+        <WallCalendarSettings state={state} />
+        <GoogleCalendarConnection />
         {notice ? <p className="cal-keeper-notice" role="status">{notice}</p> : null}
         {empty ? (
           <p className="cal-keeper-empty" data-cal-state="unconfigured">

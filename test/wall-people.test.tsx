@@ -19,7 +19,7 @@ import { createWeekStore, WEEK_START } from '../client/src/wall/views/week/state
 import { WallWeekNav } from '../client/src/wall/views/week/WallWeek.tsx';
 
 const ROOT = join(import.meta.dir, '..');
-const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+const source = (path: string) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 const NOW = Date.parse('2026-11-24T20:34:00Z');
 
 const person = (id: string, name: string, face: string | null = null): WallPerson => ({ id, name, names: [name], face });

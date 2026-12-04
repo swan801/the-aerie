@@ -7,9 +7,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { COOKIE } from '../server/auth.ts';
-import { openDb, type DB } from '../server/db.ts';
+import type { DB } from '../server/db.ts';
 import { writeExport } from '../server/export.ts';
 import { contentDifferences, restore as drillRestore } from '../server/restore-drill.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
@@ -39,12 +39,16 @@ const STUDIO = '198.51.100.204';
 const NETS = '192.0.2.0/24';
 const WALL = '/api/panel/m/owlery/note';
 let tmp: string;
+const { createApp, openDb, closeDatabases } = databaseHandles();
 const before = process.env.BURROW_WALL_NETS;
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-owlery-note-'));
 });
-afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+afterAll(() => {
+  closeDatabases();
+  rmSync(tmp, { recursive: true, force: true });
+});
 afterEach(() => {
   if (before === undefined) delete process.env.BURROW_WALL_NETS;
   else process.env.BURROW_WALL_NETS = before;

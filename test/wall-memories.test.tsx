@@ -29,7 +29,7 @@ import { WallViewHost } from '../client/src/wall/views/WallViewHost.tsx';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
 
 const ROOT = resolve(import.meta.dir, '..');
-const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+const source = (path: string) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 const id = (n: number) => `0a0b0c0d-1e1f-4a2b-8c3d-${n.toString(16).padStart(12, '0')}`;
 const src = (n: number, size: 'preview' | 'thumb' = 'preview') => `/api/panel/m/pensieve/asset/${id(n)}/${size}`;
 const ago = (year: number) => `${2026 - year} years ago`;
@@ -138,7 +138,7 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
     });
     const files = [...walk('client/src/wall'), 'client/src/screens/PensieveWall.tsx'].filter((file) => file.endsWith('.tsx'));
     expect(files.length, 'the wall source corpus is not empty').toBeGreaterThan(15);
-    const drawing = files.filter((file) => /<img\b/.test(source(file))).map((file) => relative('client/src', file)).sort();
+    const drawing = files.filter((file) => /<img\b/.test(source(file))).map((file) => relative('client/src', file).replaceAll('\\', '/')).sort();
     // Every wall file that draws a picture is named here with what it draws. A Pensieve memory must be a
     // door into the viewer (Alex, 2026-11-22: "Anytime we see the photo memory things, I want to be able to
     // jump into it"); a picture that is not a memory says so. A new file with an <img> fails this until it

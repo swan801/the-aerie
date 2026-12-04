@@ -13,6 +13,7 @@
  */
 
 import type { DB } from '../../db.ts';
+import { webCalendarClient } from './google-connection.ts';
 import {
   anyConfigured,
   feedConfig,
@@ -279,7 +280,7 @@ export function syncFeed(db: DB, feed: CalendarFeedId, at: number): Promise<Sync
 }
 
 async function runSync(db: DB, feed: CalendarFeedId, at: number): Promise<SyncOutcome> {
-  const config = feedConfig(feed);
+  const config = feedConfig(feed, db);
   if (!config.configured || !config.refreshToken || !config.calendarId) {
     return { feed, result: 'dormant' };
   }
@@ -363,7 +364,7 @@ async function fetchMissing(db: DB, token: string, calendarId: string, items: Go
 /** Which feeds this tick should actually reach for. */
 export function dueFeeds(db: DB, at: number): CalendarFeedId[] {
   return FEED_IDS.filter((id) => {
-    if (!feedConfig(id).configured) return false;
+    if (!feedConfig(id, db).configured) return false;
     const row = feedRow(db, id);
     if (!row) return true;
     if (row.state === 'paused' || row.state === 'disconnected') return false;
@@ -378,7 +379,7 @@ export async function tick(db: DB, at: number): Promise<SyncOutcome[]> {
   for (const id of FEED_IDS) {
     if (!due.has(id)) {
       const row = feedRow(db, id);
-      const result: SyncOutcome['result'] = !feedConfig(id).configured
+      const result: SyncOutcome['result'] = !feedConfig(id, db).configured
         ? 'dormant'
         : row?.state === 'paused'
           ? 'paused'
@@ -422,9 +423,9 @@ function logOutcome(outcome: SyncOutcome): void {
  * Separated from `startCalendar` so the decision can be probed without starting
  * a timer.
  */
-export function dormantReason(): string | null {
-  if (liveFeeds().length > 0) return null;
-  return anyConfigured()
+export function dormantReason(db?: DB): string | null {
+  if (liveFeeds(db).length > 0) return null;
+  return anyConfigured(db)
     ? 'no configured feed has an OAuth client — set BURROW_CAL_CLIENT_ID and ' +
       'BURROW_CAL_CLIENT_SECRET, or a per-feed pair like BURROW_CAL_WORK_CLIENT_ID ' +
       'and BURROW_CAL_WORK_CLIENT_SECRET'
@@ -434,10 +435,10 @@ export function dormantReason(): string | null {
 export function startCalendar(db: DB): void {
   seedFeeds(db, Date.now());
 
-  const dormant = dormantReason();
+  const dormant = dormantReason(db);
   if (dormant) {
     console.log(`The Calendar is dormant: ${dormant}`);
-    return;
+    if (!webCalendarClient()) return;
   }
 
   const run = () => {
@@ -446,12 +447,12 @@ export function startCalendar(db: DB): void {
       .catch(() => console.error('The Calendar tick failed'));
   };
 
-  run();
+  if (!dormant) run();
   const handle = setInterval(run, pollMs());
   (handle as unknown as { unref?: () => void }).unref?.();
   // The feeds that can actually sync, not merely the ones with credentials.
-  const feeds = liveFeeds()
+  const feeds = liveFeeds(db)
     .map(({ id }) => id)
     .join(', ');
-  console.log(`The Calendar is mirroring ${feeds} every ${Math.round(pollMs() / 1000)}s`);
+  if (feeds) console.log(`The Calendar is mirroring ${feeds} every ${Math.round(pollMs() / 1000)}s`);
 }

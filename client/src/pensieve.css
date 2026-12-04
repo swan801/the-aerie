@@ -517,3 +517,9 @@
 @media (prefers-reduced-motion: reduce) {
   .pv-panel .pv-one img { transition: none; }
 }
+.pv-connection { padding: var(--sp-4); margin-block: var(--sp-4); }
+.pv-connection summary { cursor: pointer; font-weight: bold; }
+.pv-connection fieldset { margin: var(--sp-3) 0 0; border: 0; padding: 0; min-width: 0; }
+.pv-connection label { display: block; margin: var(--sp-2) 0; }
+.pv-connection input:not([type="radio"]) { display: block; width: min(100%, 32rem); min-height: var(--tap-target); font: inherit; }
+.pv-connection button { margin: var(--sp-2) var(--sp-2) 0 0; }

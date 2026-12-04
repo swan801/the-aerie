@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as nativeBinding from '@open-spaced-repetition/binding';
-import { openDb, type DB } from '../server/db.ts';
+import type { DB } from '../server/db.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { rid } from '../server/lib/ids.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import {
@@ -36,6 +37,7 @@ mock.module('@open-spaced-repetition/binding', () => ({
 }));
 
 let tmp: string;
+const { openDb, closeDatabases } = databaseHandles();
 
 function freshDb(): DB {
   return openDb(join(tmp, `${rid('db')}.sqlite`), allMigrations());
@@ -102,6 +104,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 

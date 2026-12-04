@@ -56,15 +56,19 @@ const ORIGINAL_KEYS = {
 };
 
 let tmp: string;
+const databases: DB[] = [];
 
 function freshDb(): DB {
-  return openDb(join(tmp, `${rid('ai')}.sqlite`), allMigrations());
+  const db = openDb(join(tmp, `${rid('ai')}.sqlite`), allMigrations());
+  databases.push(db);
+  return db;
 }
 
 type App = ReturnType<typeof createApp>;
 
 function freshApp(): App {
   const app = createApp(join(tmp, `${rid('ai-app')}.sqlite`));
+  databases.push(app.db);
   seedUsers(app.db);
   return app;
 }
@@ -144,6 +148,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  for (const db of databases.splice(0)) db.close();
   resetAiFetch();
   resetAiProviders();
   restoreKeys();
@@ -1027,7 +1032,7 @@ describe('Illuminator migration durability', () => {
     expect(counts.draft_sets).toBe(before.draft_sets);
     expect(counts.ai_settings).toBe(before.ai_settings);
 
-    const restored = openDb(target, allMigrations());
+    using restored = openDb(target, allMigrations());
     expect(
       restored
         .query(
@@ -1059,7 +1064,6 @@ describe('Illuminator migration durability', () => {
       { reference: 'Philippians 4:6-7', extras },
       { reference: 'Psalm 46:10', extras: '' },
     ]);
-    restored.close();
   });
 
   test('a malformed extras marker fails loudly instead of losing machine state', () => {

@@ -8,9 +8,9 @@ import {
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { COOKIE, hasScope, resolveActor } from '../server/auth.ts';
-import { openDb, type DB } from '../server/db.ts';
+import type { DB } from '../server/db.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import {
   map,
@@ -28,6 +28,7 @@ import { FAMILY, seedUsers, userId } from '../server/seed.ts';
 
 const M = '/api/m/map';
 let tmp: string;
+const { createApp, openDb, closeDatabases } = databaseHandles();
 
 type App = ReturnType<typeof createApp>;
 
@@ -111,6 +112,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 

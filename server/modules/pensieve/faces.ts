@@ -229,7 +229,7 @@ function facesPage(db: DB, viewerId: string): FacesPage {
   const rows = faceRows(db);
   const library = peopleList(db, viewerId);
   return {
-    library_connected: Boolean(immichConfig() && storedPeople(db)),
+    library_connected: Boolean(immichConfig(db) && storedPeople(db)),
     people: members(db).map((member) => {
       const row = rows.get(member.id);
       const photo = knownFace(db, row?.personId ?? null);

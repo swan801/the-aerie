@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { COOKIE } from '../server/auth.ts';
-import { openDb, type DB } from '../server/db.ts';
+import type { DB } from '../server/db.ts';
 import { sha256, rid } from '../server/lib/ids.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import { claimOwl, openLetter, sendLetter } from '../server/modules/owlery/index.ts';
@@ -14,6 +14,7 @@ import { seedUsers, userId } from '../server/seed.ts';
 import { GUIDED_TABLES } from './guided-records-fixture.ts';
 
 let tmp: string;
+const { createApp, openDb, closeDatabases } = databaseHandles();
 type App = ReturnType<typeof createApp>;
 
 function freshApp(): App {
@@ -86,6 +87,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -310,8 +312,10 @@ describe('the Perch letter half and schema', () => {
       'calendar_countdowns',
       'calendar_events',
       'calendar_feeds',
+      'calendar_google_connection',
       'calendar_wall_events',
       'calendar_wall_setting',
+      'calendar_wall_visibility',
       'calendar_wall_writes',
       'cards',
       'deck_members',
@@ -422,8 +426,8 @@ describe('the Perch client contract', () => {
     expect(app.match(/window\.setInterval/g)).toHaveLength(1);
     expect(app).toContain("go('/owlery')");
     expect(app).toContain('const waiting = letters > 0;');
-    expect(app).toContain('1 letter waits in the Owlery');
-    expect(app).toContain('${letters} letters wait in the Owlery');
+    expect(app).toContain('1 letter waits in Swan Post');
+    expect(app).toContain('${letters} letters wait in Swan Post');
     expect(app).toContain('Nothing waits. All is well.');
 
     expect(api).toContain("call<Perch>('/api/perch')");

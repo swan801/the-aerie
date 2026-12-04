@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,9 +58,15 @@ afterAll(() => {
 
 type App = ReturnType<typeof createApp>;
 type AdminRoute = { module: string; method: string; path: string; scope: string };
+const apps: App[] = [];
+
+afterEach(() => {
+  for (const app of apps.splice(0)) app.db.close();
+});
 
 function freshApp(): App {
   const app = createApp(join(tmp, `${rid('sweep')}.sqlite`));
+  apps.push(app);
   seedUsers(app.db);
   return app;
 }
@@ -150,6 +156,10 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
    * A deliberate exception he made to the 2026-09-06 directive this file sweeps; a parent reaches each on a phone.
    */
   const HUMAN_ONLY = [
+    'GET /api/m/calendar/google/callback → 403',
+    'GET /api/m/pensieve/connection → 403',
+    'POST /api/m/pensieve/connection/test → 403',
+    'PUT /api/m/pensieve/connection → 403',
     'POST /api/m/tasks/people/:id/pin → 403',
     'PUT /api/m/tasks/koin/pay/:task_id → 403',
     'PUT /api/m/tasks/koin/people/:id → 403',
@@ -161,7 +171,7 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
     'POST /api/m/tasks/koin/requests/:seq/no → 403',
   ];
 
-  test('a Keeper-bound token reaches every admin route except Burrow Koin\'s nine phone-only routes', async () => {
+  test('a Keeper-bound token reaches every admin route outside the user-session-only list', async () => {
     const app = freshApp();
     const routes = adminRoutes();
     expect(routes.length).toBeGreaterThanOrEqual(20);

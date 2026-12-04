@@ -119,7 +119,7 @@ describe('the held region cannot be operated (§6.1, §6.4)', () => {
   });
 
   test('inert goes on with the hold attribute and with the confirmation, and comes off in one place', () => {
-    const source = readFileSync(join(ROOT, 'client/src/page-region.tsx'), 'utf8');
+    const source = readFileSync(join(ROOT, 'client/src/page-region.tsx'), 'utf8').replace(/\r\n/g, '\n');
     // fix4: a second place puts inert on, the confirmation (a page painted from memory, inert until its answers
     // render). It is reached only from lift() and release(), and it comes off through the same unhold().
     expect(source.match(/\.inert = true/g)).toHaveLength(2);
@@ -154,7 +154,7 @@ describe('no hold on re-read (ISC-102)', () => {
   });
 
   test('the hold attribute is set in exactly one place, and only a visit\'s start reaches it', () => {
-    const source = readFileSync(join(ROOT, 'client/src/page-region.tsx'), 'utf8');
+    const source = readFileSync(join(ROOT, 'client/src/page-region.tsx'), 'utf8').replace(/\r\n/g, '\n');
     expect(source.match(/setAttribute\('data-settling'/g)).toHaveLength(1);
     const hold = source.slice(source.indexOf('function hold('), source.indexOf('function armLift('));
     expect(hold).toContain("setAttribute('data-settling'");
@@ -231,7 +231,7 @@ describe('earlier copy line (ISC-36)', () => {
 
 describe('App wiring (§1.8)', () => {
   test('the region, the mark, the line and the remount key are where the contract puts them', () => {
-    const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
+    const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8').replace(/\r\n/g, '\n');
     expect(app).toContain('<div className="main perch-clearance" ref={regionRef}><Fragment key={screenKey}>{screen}</Fragment></div>\n        <PageMark visit={currentVisit()} />');
     expect(app.indexOf('<EarlierCopyLine />')).toBeGreaterThan(app.indexOf('<MobileNavigation'));
     expect(app).toContain("const screenKey = `${me.id}|${impersonating?.real.id ?? '-'}|${impersonating?.as.id ?? '-'}|${me.role}|${screenGen}`;");

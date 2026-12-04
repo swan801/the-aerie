@@ -40,9 +40,9 @@ function queryCall(node: ts.Node): node is ts.CallExpression & { expression: ts.
 }
 
 function parseSource(path: string, bytes: Uint8Array) {
-  const source = new TextDecoder().decode(bytes);
+  const source = new TextDecoder().decode(bytes).replace(/\r\n/g, '\n');
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-  const names = functions[path] ?? {};
+  const names = functions[path.replaceAll('\\', '/')] ?? {};
   const declarations = new Map<string, ts.Node[]>();
   const anchors: number[] = [];
   function visit(node: ts.Node) {
@@ -115,7 +115,8 @@ export function guestSites(path: string, bytes: Uint8Array) {
   return scanSites(path, bytes).map(({ selectsName: _, ...site }) => site);
 }
 
-function scanSites(path: string, bytes: Uint8Array) {
+function scanSites(filePath: string, bytes: Uint8Array) {
+  const path = filePath.replaceAll('\\', '/');
   const { source, file, names, declarations, anchors } = parseSource(path, bytes);
   const lines = source.split('\n');
   const ranges = [...declarations].flatMap(([name, nodes]) => nodes.length === 1

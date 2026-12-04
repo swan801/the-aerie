@@ -8,14 +8,14 @@ const ICONS: Record<WallDoor, ReactNode> = {
 };
 
 /**
- * The dock: four big doors, left to right, each with a word label (ISC-28).
+ * The dock shows the daily, family, and Pat doors, each with a word label.
  * The third is Pat's own button, which the pat lane draws; the dock gives it
  * its slot and its wider share of the row.
  */
 export function Dock({ onDoor, pat }: { onDoor: (door: WallDoor) => void; pat: ReactNode }) {
   return (
     <nav className="wall-dock" data-wall-card="dock" aria-label="The wall's doors">
-      {WALL_DOCK.map((door) => door.id === 'pat'
+      {WALL_DOCK.filter((door) => door.id !== 'house').map((door) => door.id === 'pat'
         ? <div key={door.id} className="wall-door-slot wall-door-slot-pat">{pat}</div>
         : (
           <div key={door.id} className="wall-door-slot">

@@ -22,6 +22,7 @@
  */
 
 export const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+export const GOOGLE_CALENDAR_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
 export const EVENTS_URL = `${CALENDAR_API}/calendars`;
 export const PRIMARY_URL = `${CALENDAR_API}/calendars/primary`;
@@ -251,6 +252,29 @@ export function assertReadOnlyScope(scope: unknown): string {
 
 export type AccessGrant = { token: string; scope: string };
 
+function requestToken(client: OAuthClient, parameters: Record<string, string>) {
+  return request(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      ...parameters, client_id: client.clientId, client_secret: client.clientSecret,
+    }).toString(),
+  });
+}
+
+export async function exchangeCalendarCode(
+  client: OAuthClient, code: string, verifier: string, redirectUri: string,
+): Promise<string> {
+  const { ok, body } = await requestToken(client, {
+    grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri,
+  });
+  if (!ok || typeof body.refresh_token !== 'string' || !body.refresh_token) {
+    throw new GoogleError('auth', 'Google did not issue a refresh token for this connection');
+  }
+  assertReadOnlyScope(body.scope);
+  return body.refresh_token;
+}
+
 /**
  * Exchange a refresh token for an access token — the module's ONE non-GET
  * request, and the place the read-only guarantee is enforced.
@@ -259,15 +283,8 @@ export async function accessToken(
   client: OAuthClient,
   refreshToken: string,
 ): Promise<AccessGrant> {
-  const { ok, status, body } = await request(TOKEN_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'refresh_token',
-      refresh_token: refreshToken,
-      client_id: client.clientId,
-      client_secret: client.clientSecret,
-    }).toString(),
+  const { ok, status, body } = await requestToken(client, {
+    grant_type: 'refresh_token', refresh_token: refreshToken,
   });
 
   if (!ok) {

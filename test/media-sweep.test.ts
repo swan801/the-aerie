@@ -244,8 +244,8 @@ describe('the sweep has one call site', () => {
     const root = join(import.meta.dir, '..', 'server');
     const files = serverFiles(root);
     expect(files.length).toBeGreaterThan(20);
-    expect(files.some((f) => f.endsWith('/app.ts'))).toBe(true);
-    expect(files.some((f) => f.endsWith('/restore-drill.ts'))).toBe(true);
+    expect(files).toContain(join(root, 'app.ts'));
+    expect(files).toContain(join(root, 'restore-drill.ts'));
 
     const callers = files.filter((f) => {
       const src = readFileSync(f, 'utf8');

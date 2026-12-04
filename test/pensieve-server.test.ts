@@ -45,7 +45,7 @@ function isolateEnv(vars: Record<string, string>): void {
 
 type House = ReturnType<typeof house>;
 
-function house(opts: { connected?: boolean; fail?: (path: string) => Response | null; env?: Record<string, string>; noPeople?: boolean; extra?: FakeAsset[] } = {}) {
+function house(opts: { connected?: boolean; persistent?: boolean; fail?: (path: string) => Response | null; env?: Record<string, string>; noPeople?: boolean; extra?: FakeAsset[] } = {}) {
   const today = localToday();
   const lib = library(today);
   if (opts.noPeople) for (const asset of lib.assets) delete asset.people;
@@ -65,7 +65,7 @@ function house(opts: { connected?: boolean; fail?: (path: string) => Response | 
     ...(opts.connected === false ? {} : { BURROW_IMMICH_URL: fake.url, BURROW_IMMICH_KEY: KEY }),
     ...opts.env,
   });
-  const app = createApp(':memory:');
+  const app = createApp(opts.persistent ? join(cache, 'test.sqlite') : ':memory:');
   cleanups.push(() => app.db.close());
   seedUsers(app.db);
   const guest = createUser(app.db, { name: 'Pensieve Guest', username: 'pensieve.guest', role: 'guest', auth_kind: 'password', glyph: 'g' });
@@ -101,6 +101,27 @@ function house(opts: { connected?: boolean; fail?: (path: string) => Response | 
 }
 
 const P = '/api/m/pensieve';
+
+test('a household administrator must test its Immich key before saving and can turn photos off', async () => {
+  const h = house({ connected: false, persistent: true });
+  const path = `${P}/connection`;
+  const body = { mode: 'own', url: h.fake.url, key: KEY };
+  try {
+    expect((await h.json(path, 'Nora')).status).toBe(403);
+    expect((await h.json(path, 'Alex', { method: 'PUT', body })).status).toBe(400);
+    expect((await h.json(`${path}/test`, 'Alex', { method: 'POST', body: { ...body, key: 'invalid' } })).status).toBe(400);
+    expect(await h.json(`${path}/test`, 'Alex', { method: 'POST', body })).toMatchObject({ status: 200, body: { ok: true } });
+    expect((await h.json(path, 'Alex', { method: 'PUT', body: { ...body, key: 'different' } })).status).toBe(400);
+    expect(await h.json(path, 'Alex', { method: 'PUT', body })).toMatchObject({ status: 200, body: { mode: 'own', url: h.fake.url } });
+    expect((await syncPensieve(h.db)).result).toBe('synced');
+    expect((await h.json(path, 'Alex')).body).toEqual({ mode: 'own', url: h.fake.url });
+    expect((await h.json(path, 'Alex', { method: 'PUT', body: { mode: 'off' } })).body).toEqual({ mode: 'off', url: null });
+    expect((await h.json(`${P}/today`, 'Nora')).body).toMatchObject({ status: 'not_connected', years: [] });
+  } finally {
+    stopPensieve(h.db);
+    await syncPensieve(h.db);
+  }
+});
 
 async function synced(opts: Parameters<typeof house>[0] = {}): Promise<House> {
   const h = house(opts);
@@ -152,7 +173,7 @@ describe('F0 · registry and family-only (C1, C2, C3)', () => {
     const home = await h.json('/api/home', 'guest');
     expect('pensieve' in home.body.widgets).toBe(false);
     const routes = pensieve.routes;
-    expect(routes.length).toBe(18); // C42-C43: /years, /year/:year and /today/:year joined the ten; Phase 56 C1: GET /faces and its two PUTs; lane F: GET and PUT /front
+    expect(routes.length).toBe(21); // Includes the three household connection routes.
     for (const route of routes) {
       const path = P + route.path.replace(':id', h.lib.y24[0]!.id).replace(':personId', PEOPLE.nora.id);
       const r = await h.json(path, 'guest', route.method === 'GET' ? {} : { method: route.method, body: { userId: null } });

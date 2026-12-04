@@ -27,7 +27,10 @@ for (const ending of ['stop', 'sweep', 'buzzer'] as const) {
       const moment = h.moments(id).find(m => m.cue === ending)!;
       expect(moment.result).not.toBe('failed');
       expect(moment.result).not.toBe('pending');
-    } finally { rmSync(dir, { recursive: true, force: true }); }
+    } finally {
+      cleanupZone();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 }
 
@@ -51,7 +54,10 @@ test("C15: an older session's pending stop is never replayed over a newer sessio
     expect(sent.filter(c => c.cue === 'start')).toEqual([{ cue: 'start', message: '' }]);
     expect(h.moments(a).find(m => m.cue === 'stop')!.result).toBe('failed');
     expect((await h.view()).session.id).toBe(b);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    cleanupZone();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('C15: a non-terminal cue still pending at a restart is marked failed and never replayed', async () => {
@@ -68,5 +74,8 @@ test('C15: a non-terminal cue still pending at a restart is marked failed and ne
     await zoneSettled(h.app.db);
     expect(h.cues().slice(before)).toHaveLength(0);
     expect(h.moments(id).find(m => m.cue === 'start')!.result).toBe('failed');
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    cleanupZone();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

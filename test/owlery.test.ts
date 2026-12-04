@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { COOKIE, setSecret } from '../server/auth.ts';
-import { openDb, type DB } from '../server/db.ts';
+import type { DB } from '../server/db.ts';
 import { writeExport } from '../server/export.ts';
 import { sha256, rid } from '../server/lib/ids.ts';
 import { storeMedia } from '../server/media.ts';
@@ -48,6 +48,7 @@ import { FAMILY, seedUsers, userId } from '../server/seed.ts';
 
 const M = '/api/m/owlery';
 let tmp: string;
+const { createApp, openDb, closeDatabases } = databaseHandles();
 
 type App = ReturnType<typeof createApp>;
 
@@ -152,6 +153,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -1028,10 +1030,11 @@ describe('owlery public panel, widget, and audits', () => {
 });
 
 describe('owlery export and restore', () => {
-  test('the durable chest restores opened state, layered letters, owls, and voice bytes', async () => {
+  const restoreTest = 'the durable chest restores opened state, layered letters, owls, and voice bytes';
+  test(restoreTest, async () => {
     if (process.env.BURROW_OWLERY_EXPORT_CHILD !== '1') {
       const child = Bun.spawn(
-        [process.execPath, 'test', join(import.meta.dir, 'owlery.test.ts')],
+        [process.execPath, 'test', join(import.meta.dir, 'owlery.test.ts'), '-t', restoreTest],
         {
           cwd: join(import.meta.dir, '..'),
           env: {
@@ -1277,7 +1280,7 @@ void _moduleContract;
 
 describe('owlery client surface contract', () => {
   const client = (path: string) =>
-    readFileSync(join(import.meta.dir, '..', 'client', 'src', path), 'utf8');
+    readFileSync(join(import.meta.dir, '..', 'client', 'src', path), 'utf8').replace(/\r\n/g, '\n');
 
   test('drawing-only and voice-only letters retain every renderable layer', () => {
     const base: Letter = {

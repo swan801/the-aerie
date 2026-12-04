@@ -33,6 +33,7 @@ import { dayOf, shiftDay, tz } from './time.ts';
 import type { CalendarEvent, WallCalendarMonth, WallMonthEvent } from './types.ts';
 import { eventsBetween } from './view.ts';
 import { demoCalendarFeeds, isCalendarDemo } from '../../demo/index.ts';
+import { visibleWallCalendars } from './wall-calendar-visibility.ts';
 
 /** The wall's viewer, as `server/app.ts` names it when it builds `/api/panel`. */
 const WALL_VIEWER = '';
@@ -100,7 +101,7 @@ export function wallMonth(db: DB, requested: string | null, at: number): WallCal
     tz: zone,
     grid,
     kept,
-    events: keptMonth ? eventsBetween(db, from, to, zone, WALL_VIEWER).map(wallEvent) : [],
+    events: keptMonth ? visibleWallCalendars(db, eventsBetween(db, from, to, zone, WALL_VIEWER), (event) => event.feed).map(wallEvent) : [],
     work_label: workLabel,
     synced_at: syncedAt(feeds),
     stale: anyStale(feeds),

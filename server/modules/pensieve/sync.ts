@@ -15,6 +15,7 @@
 import type { DB } from '../../db.ts';
 import { dayOf, shiftDay, startOfDay, tz } from '../calendar/time.ts';
 import { ImmichError, immichConfig, listPeople, searchMetadataAll, timelineBuckets, type ImmichConfig, type TimelineBucket } from './immich.ts';
+import { sameImmichConnection } from './connection.ts';
 import { assetPeople, rankImages, rankYear, storedItems, type PensieveStatus, type StoredItem, type StoredPerson } from './items.ts';
 import { sweepOrphans } from './cache.ts';
 import { isPensieveDemo } from '../../demo/index.ts';
@@ -83,8 +84,8 @@ export function storedPeople(db: DB): { asOf: string; people: StoredPerson[] } |
 }
 
 /** The contract's status in one place, so every surface answers the same. */
-export function statusOf(asOf: string | null, at: number): PensieveStatus {
-  if (!immichConfig() && !isPensieveDemo()) return 'not_connected';
+export function statusOf(asOf: string | null, at: number, db?: DB): PensieveStatus {
+  if (!immichConfig(db) && !isPensieveDemo(db)) return 'not_connected';
   if (!asOf) return 'offline';
   const stamp = Date.parse(asOf);
   return Number.isNaN(stamp) || at - stamp > STALE_AFTER_MS ? 'stale' : 'ok';
@@ -232,25 +233,30 @@ export function syncPensieve(db: DB, at = Date.now()): Promise<SyncOutcome> {
   const rt = runtime(db);
   if (rt.flight) return rt.flight;
   const flight = (async (): Promise<SyncOutcome> => {
-    const cfg = immichConfig();
+    const cfg = immichConfig(db);
     if (!cfg) return { result: 'dormant' };
+    const stillCurrent = () => sameImmichConnection(cfg, immichConfig(db));
     const day = dayOf(at, tz());
     let people: StoredPerson[] | null = null;
     let error: string | undefined;
     try {
       people = await pullPeople(cfg);
+      if (!stillCurrent()) return { result: 'dormant' };
       recordGood(db, 'people', null, people, at);
     } catch (e) {
+      if (!stillCurrent()) return { result: 'dormant' };
       error = failureText(e);
       recordFailure(db, 'people', error, at);
     }
     try {
       const payload = await pullToday(cfg, day);
+      if (!stillCurrent()) return { result: 'dormant' };
       recordGood(db, 'today', day, payload, at);
       return error
         ? { result: 'failed', day, years: payload.years.length, total: payload.total, error }
         : { result: 'synced', day, years: payload.years.length, total: payload.total, people: people?.length ?? 0 };
     } catch (e) {
+      if (!stillCurrent()) return { result: 'dormant' };
       const message = failureText(e);
       recordFailure(db, 'today', message, at);
       return { result: 'failed', day, error: message };
@@ -259,6 +265,17 @@ export function syncPensieve(db: DB, at = Date.now()): Promise<SyncOutcome> {
   rt.flight = flight;
   void flight.finally(() => { if (rt.flight === flight) rt.flight = undefined; });
   return flight;
+}
+
+export function restartPensieve(db: DB): void {
+  const rt = runtime(db);
+  if (rt.timer) {
+    clearInterval(rt.timer);
+    rt.timer = undefined;
+  }
+  if (!immichConfig(db)) return;
+  if (rt.flight) void rt.flight.then(() => { if (immichConfig(db)) startPensieve(db); });
+  else startPensieve(db);
 }
 
 function logOutcome(outcome: SyncOutcome): void {
@@ -280,7 +297,7 @@ function logOutcome(outcome: SyncOutcome): void {
  * finds the new date, so the set rolls within one poll (C13).
  */
 export function startPensieve(db: DB): void {
-  if (!immichConfig()) {
+  if (!immichConfig(db)) {
     console.log('Pensieve is dormant: BURROW_IMMICH_URL and BURROW_IMMICH_KEY are not both set');
     return;
   }

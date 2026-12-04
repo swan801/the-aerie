@@ -57,6 +57,15 @@ import {
   validDay,
 } from './view.ts';
 import { calendarPanelApi } from './wall.ts';
+import { exchangeCalendarCode } from './google.ts';
+import {
+  beginCalendarConnection, connectedCalendarToken, consumeCalendarConnection,
+  GOOGLE_CONNECTION_MIGRATION, saveCalendarToken, webCalendarClient,
+} from './google-connection.ts';
+import {
+  exportWallCalendarVisibility, restoreWallCalendarVisibility, setWallCalendarVisibility,
+  wallCalendarVisibility, WALL_CALENDAR_VISIBILITY_FILE, WALL_CALENDAR_VISIBILITY_MIGRATION,
+} from './wall-calendar-visibility.ts';
 import { demoCalendarEventRecords, isCalendarDemo } from '../../demo/index.ts';
 import type { CalendarEvent } from './types.ts';
 
@@ -181,7 +190,13 @@ function todayFor(ctx: ViewCtx) {
  * panel is `todayFor` to the byte.
  */
 function panelFor(ctx: ViewCtx) {
-  return withLaneFields(todayFor(ctx), [
+  const today = todayFor(ctx);
+  const visibility = wallCalendarVisibility(ctx.db);
+  return withLaneFields({
+    ...today,
+    events: today.events.filter((event) => visibility[event.feed]),
+    pill: visibility.work ? today.pill : null,
+  }, [
     ['countdowns', countdowns, () => countdowns.panelCountdowns(ctx)],
     ['adds', wallWrite, () => wallWrite.panelAdds(ctx)],
     ['voice_add', wallWrite, () => wallWrite.panelVoiceAdd(ctx)],
@@ -197,6 +212,7 @@ function exportCalendar(db: DB, text?: TextNormalization): ExportFile[] {
   return [
     ...(wallEvents.READY ? wallEvents.exportWallEvents(db, text) : []),
     ...(countdowns.READY ? countdowns.exportCountdowns(db, text) : []),
+    ...exportWallCalendarVisibility(db),
   ];
 }
 
@@ -207,11 +223,13 @@ function exportCalendar(db: DB, text?: TextNormalization): ExportFile[] {
 function restoreCalendar(db: DB, files: readonly ExportFile[], people: RestorePeople, text: TextNormalization): void {
   const events = laneFiles(files, wallEvents, wallEvents.FILES);
   const counts = laneFiles(files, countdowns, countdowns.FILES);
-  const unknown = unclaimedFiles(files, [events, counts]);
+  const visibility = files.filter(({ path }) => path === WALL_CALENDAR_VISIBILITY_FILE);
+  const unknown = unclaimedFiles(files, [events, counts, visibility]);
   if (unknown.length) throw new Error(`calendar export holds files no reader knows: ${unknown.map(({ path }) => path).join(', ')}`);
   db.transaction(() => {
     if (wallEvents.READY) wallEvents.restoreWallEvents(db, events, people, text);
     if (countdowns.READY) countdowns.restoreCountdowns(db, counts, people, text);
+    restoreWallCalendarVisibility(db, visibility);
   })();
 }
 
@@ -226,6 +244,8 @@ export const calendar: BurrowModule = {
     },
     ...laneList(wallEvents, wallEvents.MIGRATIONS),
     ...laneList(countdowns, countdowns.MIGRATIONS),
+    WALL_CALENDAR_VISIBILITY_MIGRATION,
+    GOOGLE_CONNECTION_MIGRATION,
   ],
   routes: [
     { method: 'GET', path: '/state', scope: 'calendar:read', handler: (ctx) => stateView(ctx.db, nowMs(), { viewerId: actorPerson(ctx.actor) }) },
@@ -245,6 +265,70 @@ export const calendar: BurrowModule = {
     { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true, handler: pauseFeed },
     { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true, handler: resumeFeed },
     { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true, handler: syncNow },
+    { method: 'GET', path: '/wall-visibility', scope: 'calendar:read', admin: true, handler: (ctx) => wallCalendarVisibility(ctx.db) },
+    {
+      method: 'GET', path: '/google/status', scope: 'calendar:read', admin: true,
+      handler: (ctx) => {
+        const client = webCalendarClient();
+        const connected = !!client && !!connectedCalendarToken(ctx.db, client.clientSecret);
+        const available = !!client && ctx.url.origin === 'http://localhost:7780'
+          && !process.env.BURROW_CAL_FAMILY_REFRESH_TOKEN?.trim() && !process.env.BURROW_CAL_FAMILY_CALENDAR_ID?.trim();
+        return { available, connected };
+      },
+    },
+    {
+      method: 'POST', path: '/google/start', scope: 'calendar:write', admin: true,
+      handler: (ctx) => {
+        const client = webCalendarClient();
+        if (!client || process.env.BURROW_CAL_FAMILY_REFRESH_TOKEN?.trim() || process.env.BURROW_CAL_FAMILY_CALENDAR_ID?.trim()) {
+          throw badRequest('An in-app Google Calendar connection is not available.');
+        }
+        if (connectedCalendarToken(ctx.db, client.clientSecret)) throw badRequest('Google Calendar is already connected.');
+        const url = beginCalendarConnection(ctx, client);
+        audit(ctx.db, ctx.actor, 'calendar.google.start', 'family', {});
+        return { url };
+      },
+    },
+    {
+      method: 'GET', path: '/google/callback', scope: 'calendar:write', admin: true,
+      handler: async (ctx) => {
+        const redirect = (result: string) => new Response(null, { status: 303, headers: {
+          location: `/calendar/keeper?google=${result}`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer',
+        } });
+        const client = webCalendarClient();
+        const request = consumeCalendarConnection(ctx);
+        if (!request || !client) return redirect('failed');
+        try {
+          const token = await exchangeCalendarCode(client, request.code, request.verifier, request.redirectUri);
+          ctx.db.transaction(() => {
+            if (connectedCalendarToken(ctx.db, client.clientSecret)) throw badRequest('Google Calendar is already connected.');
+            saveCalendarToken(ctx.db, token, client.clientSecret);
+            audit(ctx.db, ctx.actor, 'calendar.google.connect', 'family', {});
+          })();
+        } catch {
+          return redirect('failed');
+        }
+        ensureFeeds(ctx.db, nowMs());
+        const outcome = await syncFeed(ctx.db, 'family', nowMs());
+        return redirect(outcome.result === 'synced' ? 'connected' : 'pending');
+      },
+    },
+    {
+      method: 'PUT', path: '/wall-visibility/:id', scope: 'calendar:write', admin: true,
+      handler: async (ctx) => {
+        const id = feedIdOf(ctx.params.id);
+        const body = await ctx.body();
+        if (!body || typeof body !== 'object' || !('visible' in body) || typeof body.visible !== 'boolean') {
+          throw badRequest('Choose whether to show this calendar on the wall.');
+        }
+        const visible = body.visible;
+        ctx.db.transaction(() => {
+          setWallCalendarVisibility(ctx.db, id, visible);
+          audit(ctx.db, ctx.actor, 'calendar.wall.visibility', id, { visible });
+        })();
+        return wallCalendarVisibility(ctx.db);
+      },
+    },
     ...laneList(countdowns, countdowns.ROUTES),
     ...laneList(wallWrite, wallWrite.ROUTES),
   ],

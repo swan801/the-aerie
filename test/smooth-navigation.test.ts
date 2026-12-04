@@ -523,7 +523,7 @@ describe('upload hold', () => {
     const files = [...new Bun.Glob('client/src/**/*.{ts,tsx}').scanSync({ cwd: ROOT })];
     expect(files.length).toBeGreaterThan(50);    // the sweep found the client
     const writers = files.filter((file) => /history\.(pushState|replaceState)\s*\(/.test(readFileSync(join(ROOT, file), 'utf8')));
-    expect(writers.sort()).toEqual(['client/src/App.tsx', 'client/src/navigation.ts']);
+    expect(writers.map((path) => path.replaceAll('\\', '/')).sort()).toEqual(['client/src/App.tsx', 'client/src/navigation.ts']);
   });
 
   test('App lets its own way back through and delegates popstate to popped', () => {
@@ -563,7 +563,7 @@ describe('restamp', () => {
   });
 
   test('App.tsx: restamp() follows each pinned replaceState and HomeDoor\'s land; no pushState left in App', () => {
-    const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
+    const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8').replace(/\r\n/g, '\n');
     const wipes = [...app.matchAll(/window\.history\.replaceState\(\{\}, '', '\/'\);\n(\s*)(\S[^\n]*)/g)];
     expect(wipes.length).toBe(3);
     for (const wipe of wipes) expect(wipe[2]).toBe('restamp();');

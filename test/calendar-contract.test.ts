@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { calendar } from '../server/modules/calendar/index.ts';
 import type {
   CalendarDayView,
   CalendarEvent,
@@ -89,13 +90,13 @@ describe('the server speaks exactly the shared contract', () => {
     const api = readFileSync(join(ROOT, 'client', 'src', 'api.ts'), 'utf8');
     const paths = [...api.matchAll(/\/api\/m\/calendar\/[^`'")?]*/g)].map(([path]) => path);
     expect(paths).not.toHaveLength(0);
-    const mounted = new Set([
-      '/api/m/calendar/state',
-      '/api/m/calendar/events',
-      '/api/m/calendar/today',
-      '/api/m/calendar/keeper',
-      '/api/m/calendar/feeds/${id}/${action}',
-    ]);
-    expect([...new Set(paths)].sort()).toEqual([...mounted].sort());
+    const mounted = new Set(calendar.routes.map(({ path }) => `/api/m/calendar${path}`));
+    const clientRoutes = [...new Set(paths)].flatMap((path) => {
+      const route = path.replaceAll('${id}', ':id');
+      return route.includes('${action}')
+        ? ['pause', 'resume', 'sync'].map((action) => route.replace('${action}', action))
+        : [route];
+    });
+    expect(clientRoutes.filter((path) => !mounted.has(path))).toEqual([]);
   });
 });

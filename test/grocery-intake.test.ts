@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { COOKIE } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { seedUsers, userId } from '../server/seed.ts';
@@ -26,12 +26,14 @@ type GroceryState = {
 
 const M = '/api/m/grocery';
 let tmp: string;
+const { createApp, closeDatabases } = databaseHandles();
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-grocery-intake-'));
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 

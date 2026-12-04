@@ -65,7 +65,6 @@ describe('another day', () => {
   const YESTERDAY = ['Soccer games', 'Feed the dogs', 'All done!', 'Acts 16', 'Who came by night?', 'has read today', '11111111-2222-3333-4444-555555555555', 'On this day, 2018', 'eight years ago'];
   const home = (panel: WallPanel | null, now: Date) => renderToStaticMarkup(createElement(HomeBoard, {
     panel, now, lost: null,
-    music: { busy: false, problem: '', onMedia: () => {} },
     onDoor: () => {}, onRing: () => {}, onMemories: () => {}, pat: null,
   }));
 
@@ -92,7 +91,7 @@ describe('another day', () => {
     const day = renderToStaticMarkup(createElement(WallViewHost, { view: 'day', panel: shown, reload: async () => {}, onHome: () => {}, focusPerson: null }));
     expect(day).toContain('The calendar is not on the wall today.');
     // Withheld, the photos are said to be not on the wall, as the calendar and the Bread say it; never that there are none.
-    expect(day).toContain('The Pensieve is not on the wall today.');
+    expect(day).toContain('Photos are unavailable on the wall today.');
     expect(day).not.toContain('No photos');
     expect(day).not.toContain('<img');
     expect(day).not.toContain('data-photo-open');
@@ -105,7 +104,7 @@ describe('another day', () => {
     const none = { ...SATURDAY_PANEL, blocks: { pensieve: { status: 'ok', asOf: '2026-11-21T09:40:00Z', slides: [] } } } as unknown as WallPanel;
     const day = renderToStaticMarkup(createElement(WallViewHost, { view: 'day', panel: none, reload: async () => {}, onHome: () => {}, focusPerson: null }));
     expect(day).toContain('No photos from this day yet.');
-    expect(day).not.toContain('The Pensieve is not on the wall today.');
+    expect(day).not.toContain('Photos are unavailable on the wall today.');
   });
 
   test('another day: the same house day passes whole, up to 11:59 PM in the house', () => {
@@ -138,7 +137,7 @@ describe('another day', () => {
     // Four consumers (run ISA wall-kit A-R2 added The Daily Burrow's mount, calendar H3 the
     // voice add's Undo card), each pinned below.
     expect(page.match(/ panel=\{[^}]*\}/g)).toEqual([' panel={panel}', ' panel={panel}', ' panel={panel}', ' panel={panel}']);
-    expect(page).toContain('<HomeBoard\n              panel={panel}');
+    expect(page).toMatch(/<HomeBoard\s+panel=\{panel\}/);
     expect(page).toContain('<WallViewHost view={view} panel={panel}');
     expect(page).toContain('<FrontPage panel={panel} ');
     expect(page).toContain('<VoiceUndoLayer panel={panel} ');
@@ -202,10 +201,10 @@ describe('a voice letter to everyone', () => {
   const letter = (body: string | null) => ({ sender: 'Nora', body_text: body, ink: null, stamps: null, carried_by: 'Juniper', day: '2026-11-22' });
   const post = (body: string | null) => renderToStaticMarkup(createElement(WallPost, { post: { flights: [], broadcasts: [letter(body)] } }));
 
-  test('a voice letter to everyone: the wall says it is a voice letter to hear in the Owlery, and plays nothing', () => {
+  test('a voice letter to everyone directs listeners to Swan Post without playing audio on the wall', () => {
     const html = post(null);
     expect(html).toContain('from Nora');
-    expect(html).toContain('A voice letter: listen to it in the Owlery.');
+    expect(html).toContain('Listen to this voice letter in Swan Post.');
     expect(html).not.toContain('<audio');
     expect(html).not.toContain('/api/media/');
   });
@@ -213,7 +212,7 @@ describe('a voice letter to everyone', () => {
   test('a voice letter to everyone: a letter with words is drawn as its words, with no voice line', () => {
     const html = post('Pancakes at eight!');
     expect(html).toContain('Pancakes at eight!');
-    expect(html).not.toContain('A voice letter');
+    expect(html).not.toContain('Listen to this voice letter');
   });
 });
 

@@ -412,7 +412,7 @@ export function App() {
 
   const active = (href: string) => navHrefIsActive(href, path);
   const wallSettings = wallSettingsPage(path, me.role);
-  const visibleNav = nav;
+  const visibleNav = nav.filter((item) => item.href !== '/map' && item.href !== '/music');
   const { groups: navGroups, keeper: keeperNav } = groupNavigation(visibleNav);
 
   const routed = (door ? (
@@ -428,8 +428,8 @@ export function App() {
       <Map />
     ) : path === '/music' && me.role !== 'guest' ? (
       <Music key={me.id} me={me} go={go} />
-    ) : path === '/pensieve' && me.role !== 'guest' ? (
-      <Pensieve key={me.id} />
+    ) : (path === '/pensieve' || path === '/photos') && me.role !== 'guest' ? (
+      <Pensieve key={me.id} canSetUpPhotos={me.role === 'admin' && !impersonating} />
     ) : path === '/tasks/family' && me.role === 'admin' ? (
       <TasksFamily key={me.id} go={go} />
     ) : path === '/tasks/keeper' && me.role === 'admin' ? (
@@ -766,8 +766,8 @@ function PerchBell({
           {letters > 0 ? (
             <button className="perch-line perch-letter-line" type="button" onClick={onLetters}>
               {letters === 1
-                ? '1 letter waits in the Owlery'
-                : `${letters} letters wait in the Owlery`}
+                ? '1 letter waits in Swan Post'
+                : `${letters} letters wait in Swan Post`}
             </button>
           ) : (
             <p className="perch-line">Nothing waits. All is well.</p>

@@ -76,6 +76,8 @@ export const NOT_IN_THE_EXPORT: Record<string, string> = {
     "a read-only copy of Google's calendars, re-synced within one tick of a restart — and private work titles must never land in a durable export that gets committed and kept",
   calendar_wall_writes:
     "transient bookkeeping for the last two hours of wall writes (the hourly cap, Pat's Undo window, the sync's reconcile rule); it holds no person and no event detail, and a dated record of when the wall was used must not be committed nightly",
+  calendar_google_connection:
+    'installation-specific encrypted Google refresh token; reconnect Google after restoring a content export',
 };
 
 /** Rows deliberately withheld from the export, and why. Applied to BOTH sides. */
@@ -928,7 +930,7 @@ export function restore(exportDir: string, targetDbPath: string, mediaDir?: stri
   // files that would merge, refuse the whole export, naming the file.
   precheckExport(exportDir);
   // Migration rehearsals rebuild the preceding schema in a disposable database.
-  const db = openDb(targetDbPath, migrations);
+  using db = openDb(targetDbPath, migrations);
   const normalization = new TextNormalization();
 
   // The pictures first, so a note that names one finds it already there.
@@ -982,7 +984,6 @@ export function restore(exportDir: string, targetDbPath: string, mediaDir?: stri
   for (const m of MODULES) m.restore?.(db, moduleFiles(exportDir, m.id), restoredPeople, normalization);
 
   const counts = countOf(db);
-  db.close();
   normalization.report('restore');
   return counts;
 }

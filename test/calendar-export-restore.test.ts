@@ -8,6 +8,7 @@ import { rid } from '../server/lib/ids.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import { calendar } from '../server/modules/calendar/index.ts';
 import { seedFeeds } from '../server/modules/calendar/feeds.ts';
+import { connectedCalendarToken, saveCalendarToken } from '../server/modules/calendar/google-connection.ts';
 import { NOT_IN_THE_EXPORT, contentDifferences, countOf, restore } from '../server/restore-drill.ts';
 import { seedContent, seedUsers } from '../server/seed.ts';
 
@@ -133,7 +134,7 @@ describe('the mirror is transient, and stays out of the export', () => {
     db.close();
   });
 
-  test('the old secrets sweep still holds with the new tables present', () => {
+  test('the export excludes account secrets and the encrypted Google refresh token', () => {
     const db = freshDb('export-secrets');
     populate(db);
     db.query("UPDATE users SET secret_hash = '$argon2id$v=19$m=65536,t=2,p=1$abc$def'").run();
@@ -141,6 +142,12 @@ describe('the mirror is transient, and stays out of the export', () => {
       `INSERT INTO agent_tokens (id, name, token_hash, scopes, created_at, user_id)
        VALUES ('agt_cal', 'calendar probe', 'CALENDAR_TOKEN_HASH_CANARY', 'calendar:read', ?, NULL)`,
     ).run(new Date(NOW).toISOString());
+    const refreshToken = 'CALENDAR_REFRESH_TOKEN_CANARY';
+    const clientSecret = 'CALENDAR_CLIENT_SECRET_CANARY';
+    saveCalendarToken(db, refreshToken, clientSecret);
+    const sealed = db.query<{ token: string }, []>('SELECT token FROM calendar_google_connection').get()!.token;
+    expect(sealed).not.toContain(refreshToken);
+    expect(connectedCalendarToken(db, clientSecret)).toBe(refreshToken);
 
     const files = collectExport(db);
     expect(files).not.toHaveLength(0);
@@ -149,10 +156,12 @@ describe('the mirror is transient, and stays out of the export', () => {
     expect(everything.toLowerCase()).not.toContain('secret_hash');
     expect(everything).not.toContain('token_hash');
     expect(everything).not.toContain('CALENDAR_TOKEN_HASH_CANARY');
-    // Nor does a refresh token ever reach a row in the first place.
+    expect(everything).not.toContain(refreshToken);
+    expect(everything).not.toContain(clientSecret);
+    expect(everything).not.toContain(sealed);
     const schema = db
       .query<{ sql: string }, []>(
-        "SELECT group_concat(sql) AS sql FROM sqlite_master WHERE name LIKE 'calendar_%'",
+        "SELECT group_concat(sql) AS sql FROM sqlite_master WHERE name LIKE 'calendar_%' AND name <> 'calendar_google_connection'",
       )
       .get()!.sql;
     expect(schema).not.toMatch(/refresh|token|secret/i);

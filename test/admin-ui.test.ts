@@ -22,7 +22,7 @@ import type {
 const adminSource = readFileSync(
   new URL('../client/src/screens/Admin.tsx', import.meta.url),
   'utf8',
-);
+).replace(/\r\n/g, '\n');
 const statsSource = readFileSync(
   new URL('../client/src/screens/Stats.tsx', import.meta.url),
   'utf8',

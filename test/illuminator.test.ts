@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import {
   HOUSE_STYLE,
   resetAiFetch,
@@ -23,7 +23,6 @@ import {
 import { COOKIE } from '../server/auth.ts';
 import { countOf, restore } from '../server/restore-drill.ts';
 import { writeExport } from '../server/export.ts';
-import { openDb } from '../server/db.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import {
   discardUnreferencedMediaRow,
@@ -75,6 +74,7 @@ type KeeperIlluminatorResponse = {
 };
 
 let tmp: string;
+const { createApp, openDb, closeDatabases } = databaseHandles();
 
 function freshApp(): App {
   const app = createApp(join(tmp, `${rid('illuminator')}.sqlite`));
@@ -222,6 +222,7 @@ afterEach(() => {
 
 afterAll(() => {
   restoreKeys();
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 

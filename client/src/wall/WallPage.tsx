@@ -11,7 +11,7 @@ function seasonFromDocument(): SeasonPayload {
   const theme = document.documentElement.dataset.theme;
   return isSeasonTheme(theme) ? { name: 'christmas', theme } : BASE_SEASON;
 }
-import { WALL_H, WALL_W, type WallDoor, type WallPanel, type WallView, type WallViewHostProps } from './contract.ts';
+import { WALL_H, WALL_W, type WallDoor, type WallPanel, type WallView } from './contract.ts';
 import { HomeBoard } from './home/HomeBoard.tsx';
 import { CLOCK_TICK_MS, houseDay, houseLostLine } from './home/header.ts';
 import { createPanelReader, todaysPanel } from './home/reader.ts';
@@ -171,11 +171,6 @@ function WallStage() {
   // When the wall opened, and when the house last answered (null until it first does): ISC-179.
   const [openedAt] = useState(() => Date.now());
   const [heardAt, setHeardAt] = useState<number | null>(null);
-  const [musicBusy, setMusicBusy] = useState(false);
-  const [musicProblem, setMusicProblem] = useState('');
-  // The last Music command's answer for THE HOUSE (ISC-196), numbered from the
-  // page's one answer-order count the moment it arrives.
-  const [houseAnswer, setHouseAnswer] = useState<WallViewHostProps['houseAnswer']>(null);
   const [moments] = useState(createAnswerOrder);
   const [scale, setScale] = useState(1);
   const lastTouch = useRef(Date.now());
@@ -291,25 +286,6 @@ function WallStage() {
     cancel: (id) => window.clearTimeout(id),
   }).start(), [patNow, timersNow, hold]);
 
-  const onMedia = useCallback((entityId: string, action: 'play' | 'pause') => runWallMedia({
-    command: () => api.panelMapMedia(entityId, action),
-    accepted: reader.mark,
-    // The patched panel keeps its read's `asked`: only the one speaker in it
-    // is newer than that read. THE HOUSE, whose own reads that number may
-    // trail, is handed the speaker itself, numbered as it arrived.
-    showEntity: (entity) => {
-      setHouseAnswer({ device: entity, at: moments.ask() });
-      setBoard((current) => {
-        const map = current?.panel.blocks.map;
-        if (!current || !map) return current;
-        const next = { ...current.panel, blocks: { ...current.panel.blocks, map: { ...map, devices: map.devices.map((device) => device.entity_id === entity.entity_id ? entity : device) } } };
-        return { ...current, panel: next };
-      });
-    },
-    setBusy: setMusicBusy,
-    setProblem: setMusicProblem,
-    reload,
-  }), [reader, reload, moments]);
 
   const lost = houseLostLine(heardAt, openedAt, now.getTime());
   // The home board's places whose lanes are on, less the dinner on a day with none and the weather
@@ -317,7 +293,6 @@ function WallStage() {
   // none to come (home/places.ts); wall-places.css makes room only for these,
   // and the board draws these.
   const placesOn = wallPlacesToday(wallPlacesOn(), panel?.blocks.grocery?.dinner, houseDay(now), panel?.blocks.map?.weather, now, panel?.blocks.pensieve?.people, panel?.blocks.calendar?.countdowns);
-  const music = useMemo(() => ({ busy: musicBusy, problem: musicProblem, onMedia: (id: string, action: 'play' | 'pause') => { void onMedia(id, action); } }), [musicBusy, musicProblem, onMedia]);
 
   return (
       <WallHoldContext.Provider value={hold}>
@@ -338,7 +313,6 @@ function WallStage() {
               panel={panel}
               now={now}
               lost={lost}
-              music={music}
               onDoor={(door: WallDoor) => setView(door)}
               onRing={(id) => setView('family', id)}
               onMemories={openMemories}
@@ -354,7 +328,7 @@ function WallStage() {
               focusPerson={focusPerson}
               onMemories={openMemories}
               under={memories !== null}
-              houseAnswer={houseAnswer}
+              houseAnswer={null}
             />
           )}
         {/* The Daily Burrow (lane F): a layer over the home board, only on home with the viewer closed, under Pat and the timers. */}

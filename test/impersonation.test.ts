@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ImpersonationBanner } from '../client/src/App.tsx';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { actorVia } from '../server/actor.ts';
 import { audit, recentAudit } from '../server/audit.ts';
 import {
@@ -25,12 +25,14 @@ import { CHRISTMAS_THEMES, themeBlock, tokenThemes } from './fixtures/christmas-
 type App = ReturnType<typeof createApp>;
 
 let tmp: string;
+const { createApp, closeDatabases } = databaseHandles();
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-impersonation-test-'));
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -748,7 +750,7 @@ describe('impersonation routes and payloads', () => {
 });
 
 function clientSource(path: string): string {
-  return readFileSync(join(import.meta.dir, '..', 'client', 'src', path), 'utf8');
+  return readFileSync(join(import.meta.dir, '..', 'client', 'src', path), 'utf8').replace(/\r\n/g, '\n');
 }
 
 function sourceBetween(source: string, start: string, end: string, label: string): string {

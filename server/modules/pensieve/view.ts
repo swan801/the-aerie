@@ -46,7 +46,7 @@ type StoredView = {
 
 /** The stored set, or null when there is none to show (unconfigured counts as none unless demo mode is active). */
 function storedView(db: DB): StoredView | null {
-  if (!immichConfig()) {
+  if (!immichConfig(db)) {
     return isPensieveDemo(db) ? demoPensieveStoredView() : null;
   }
   const stored = storedToday(db);
@@ -69,10 +69,10 @@ function storedView(db: DB): StoredView | null {
 
 export function todayView(db: DB, at: number, viewerId: string | null): PensieveToday {
   const stored = storedView(db);
-  if (!stored) return { status: statusOf(null, at), asOf: null, date: dayOf(at, tz()), total: 0, years: [] };
+  if (!stored) return { status: statusOf(null, at, db), asOf: null, date: dayOf(at, tz()), total: 0, years: [] };
   const names = mappedNames(db, viewerId);
   return {
-    status: statusOf(stored.asOf, at),
+    status: statusOf(stored.asOf, at, db),
     asOf: stored.asOf,
     date: stored.day,
     total: stored.total,
@@ -109,7 +109,7 @@ export function libraryView(db: DB, at: number): PensieveLibrary {
   const stored = storedView(db);
   const years = stored?.library ?? [];
   return {
-    status: statusOf(stored?.asOf ?? null, at),
+    status: statusOf(stored?.asOf ?? null, at, db),
     asOf: stored?.asOf ?? null,
     first: years.length ? years[years.length - 1]!.year : null,
     last: years.length ? years[0]!.year : null,
@@ -158,7 +158,7 @@ export async function yearView(db: DB, rawYear: unknown, rawPage: string | null,
   const page = pageParam(rawPage);
   if (page === null) throw notFound('no such page');
   const empty = (status: PensieveStatus): PensieveYearPage => ({ status, year, page, items: [], nextPage: null });
-  const cfg = immichConfig();
+  const cfg = immichConfig(db);
   if (!cfg) return empty('not_connected');
   if (!known) return empty('offline');
   try {
@@ -183,7 +183,7 @@ export async function dayView(db: DB, rawYear: unknown, at: number, viewerId: st
   const thisYear = Number(date.slice(0, 4));
   if (known && year >= thisYear) throw notFound('no such year');
   const empty = (status: PensieveStatus): PensieveDay => ({ status, date, year, ago: agoWords(thisYear - year), items: [] });
-  const cfg = immichConfig();
+  const cfg = immichConfig(db);
   if (!cfg) return empty('not_connected');
   if (!known) return empty('offline');
   try {
@@ -366,7 +366,7 @@ function wallPhoto(item: StoredItem, names: ReadonlyMap<string, string>): Pensie
  */
 export function memoriesView(db: DB, at: number): PensieveWallDay {
   const stored = storedView(db);
-  if (!stored) return { status: statusOf(null, at), asOf: null, date: dayOf(at, tz()), years: [] };
+  if (!stored) return { status: statusOf(null, at, db), asOf: null, date: dayOf(at, tz()), years: [] };
   const names = mappedNames(db, null);
   const years: PensieveWallYear[] = [];
   for (const year of stored.years) {
@@ -385,7 +385,7 @@ export function memoriesView(db: DB, at: number): PensieveWallDay {
       items: images.map((item) => wallPhoto(item, names)),
     });
   }
-  return { status: statusOf(stored.asOf, at), asOf: stored.asOf, date: stored.day, years };
+  return { status: statusOf(stored.asOf, at, db), asOf: stored.asOf, date: stored.day, years };
 }
 
 /** Every photo of one year's day, for the wall: more than the twelve the stored set keeps (wall memories ISA, ISC-31). */
@@ -445,7 +445,7 @@ export function forgetWallDays(db: DB): void {
  */
 export async function wallDayView(db: DB, rawYear: unknown, at: number): Promise<PensieveWallYearDay> {
   const stored = storedView(db);
-  const cfg = immichConfig();
+  const cfg = immichConfig(db);
   const year = yearParam(rawYear);
   const held = year === null ? undefined : stored?.years.find((one) => one.year === year && one.items.some((item) => item.kind === 'image'));
   if (stored && !cfg && isPensieveDemo(db) && year !== null && held) {
@@ -537,12 +537,12 @@ export function wallImageIds(db: DB): Set<string> {
 
 export function panelView(db: DB, at: number) {
   const { asOf, slides } = slidesView(db);
-  return { status: statusOf(asOf, at), asOf, slides };
+  return { status: statusOf(asOf, at, db), asOf, slides };
 }
 
 /** Named, unhidden people as the family sees them, mapping applied. */
 export function peopleList(db: DB, viewerId: string | null): PensievePerson[] {
-  if (!immichConfig()) return [];
+  if (!immichConfig(db)) return [];
   const stored = storedPeople(db);
   if (!stored) return [];
   const names = mappedNames(db, viewerId);
@@ -557,8 +557,8 @@ export function peopleList(db: DB, viewerId: string | null): PensievePerson[] {
 }
 
 export function peopleView(db: DB, at: number, viewerId: string | null): { status: PensieveStatus; people: PensievePerson[] } {
-  const stored = immichConfig() ? storedPeople(db) : null;
-  return { status: statusOf(stored?.asOf ?? null, at), people: peopleList(db, viewerId) };
+  const stored = immichConfig(db) ? storedPeople(db) : null;
+  return { status: statusOf(stored?.asOf ?? null, at, db), people: peopleList(db, viewerId) };
 }
 
 /** A person the family may look at, or null: a UUID Immich named and did not hide. */
@@ -580,7 +580,7 @@ function personAssets(cfg: ImmichConfig, id: string, size: number, signal?: Abor
 /** One person's photos and videos, newest first (C19). */
 export async function personView(db: DB, id: unknown, viewerId: string | null, signal?: AbortSignal): Promise<{ person: PensievePerson; status: PensieveStatus; items: PensieveItem[] }> {
   const person = knownPerson(db, id, viewerId);
-  const cfg = immichConfig();
+  const cfg = immichConfig(db);
   if (!person || !cfg) throw notFound('no such person');
   try {
     const items = storedItems(await personAssets(cfg, person.id, PERSON_LIMIT, signal)).slice(0, PERSON_LIMIT);
@@ -598,7 +598,7 @@ export async function personView(db: DB, id: unknown, viewerId: string | null, s
  */
 export async function searchView(db: DB, raw: string | null, viewerId: string | null, signal?: AbortSignal): Promise<{ query: string; status: PensieveStatus; items: PensieveItem[] }> {
   const query = (raw ?? '').replace(/[\r\n\u2028\u2029]+/g, ' ').trim().slice(0, MAX_QUERY);
-  const cfg = immichConfig();
+  const cfg = immichConfig(db);
   if (!cfg) return { query, status: 'not_connected', items: [] };
   if (!query) return { query, status: 'ok', items: [] };
   const lower = query.toLowerCase();

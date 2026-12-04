@@ -261,7 +261,10 @@ test('C44: the lock and unlock cues are moment rows and wait their turn in the s
 
 async function withFile(run: (path: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'zone-lock-'));
-  try { await run(join(dir, 'burrow.sqlite')); } finally { rmSync(dir, { recursive: true, force: true }); }
+  try { await run(join(dir, 'burrow.sqlite')); } finally {
+    cleanupZone();
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 const restart = async (h: House) => { const before = h.cues().length; h.down(); h.up(); await zoneSettled(h.app.db); return h.cues().slice(before).map(c => c.variables); };
 

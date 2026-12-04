@@ -28,13 +28,16 @@ import type { BurrowModule, Ctx, ExportFile, PanelApiCtx, RestorePeople } from '
 import * as faces from './faces.ts';
 import * as front from './front.ts';
 import * as motion from './motion.ts';
-import { assetImageResponse, faceResponse, videoResponse } from './bytes.ts';
+import { assetImageResponse, faceResponse, forgetVerdicts, videoResponse } from './bytes.ts';
+import { sweepOrphans } from './cache.ts';
+import { markTestedConnection, parsePhotoSource, photoSource, requirePhotoSetupAdmin, savePhotoSource, useTestedConnection } from './connection.ts';
+import { immichConfig, listPeople, searchMetadata, timelineBuckets } from './immich.ts';
 import { uuid } from './items.ts';
 import { exportMapping, familyPerson, mappingRows, requireParent, restoreMapping, setMapping } from './mapping.ts';
-import { startPensieve } from './sync.ts';
+import { restartPensieve, startPensieve } from './sync.ts';
 import {
   dayView, libraryView, mappingView, memoriesView, panelView, peopleList, peopleView, personView, searchView, slidesView, todayView, wallDayHolds,
-  wallDayView, wallImageIds, widgetView, yearView,
+  forgetWallDays, wallDayView, wallImageIds, widgetView, yearView,
 } from './view.ts';
 import { demoFacePath, demoImageResponse, demoPhotoPath, isPensieveDemo } from '../../demo/index.ts';
 
@@ -123,6 +126,46 @@ export const pensieve: BurrowModule = {
     ...laneList(motion, motion.MIGRATIONS),
   ],
   routes: [
+    { method: 'GET', path: '/connection', scope: 'pensieve:read', admin: true, handler: (ctx) => {
+      requirePhotoSetupAdmin(ctx);
+      const saved = photoSource(ctx.db);
+      const config = immichConfig(ctx.db);
+      return { mode: saved?.mode ?? (config ? 'environment' : 'off'), url: config?.base.replace(/\/api$/, '') ?? null };
+    } },
+    { method: 'POST', path: '/connection/test', scope: 'pensieve:write', admin: true, handler: async (ctx) => {
+      const user = requirePhotoSetupAdmin(ctx);
+      const source = parsePhotoSource(await ctx.body());
+      if (source.mode !== 'own') throw badRequest('Choose the Immich server you want to test.');
+      try {
+        await Promise.all([
+          listPeople(source, ctx.req.signal),
+          timelineBuckets(source, ctx.req.signal),
+          searchMetadata(source, { size: 1 }, ctx.req.signal),
+        ]);
+      } catch {
+        audit(ctx.db, ctx.actor, 'pensieve.connection.test', null, { ok: false });
+        throw badRequest('Immich could not be checked. Verify the server URL, key, and read permissions.');
+      }
+      markTestedConnection(ctx.db, user, source);
+      audit(ctx.db, ctx.actor, 'pensieve.connection.test', null, { ok: true });
+      return { ok: true };
+    } },
+    { method: 'PUT', path: '/connection', scope: 'pensieve:write', admin: true, handler: async (ctx) => {
+      const user = requirePhotoSetupAdmin(ctx);
+      const source = parsePhotoSource(await ctx.body());
+      if (source.mode === 'own') useTestedConnection(ctx.db, user, source);
+      ctx.db.transaction(() => {
+        ctx.db.run('DELETE FROM pensieve_sync');
+        ctx.db.run('DELETE FROM pensieve_cache');
+        savePhotoSource(ctx.db, source);
+        audit(ctx.db, ctx.actor, 'pensieve.connection.save', null, { mode: source.mode });
+      }).immediate();
+      forgetVerdicts(ctx.db);
+      forgetWallDays(ctx.db);
+      sweepOrphans(ctx.db);
+      restartPensieve(ctx.db);
+      return { mode: source.mode, url: source.mode === 'own' ? source.base.replace(/\/api$/, '') : null };
+    } },
     { method: 'GET', path: '/today', scope: 'pensieve:read', handler: ctx => {
       return todayView(ctx.db, now(), familyViewer(ctx));
     } },

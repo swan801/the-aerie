@@ -39,7 +39,7 @@ import * as night from '../client/src/screens/wall-settings/NightHoursSection.ts
 import { WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
 
 const ROOT = join(import.meta.dir, '..');
-const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+const source = (path: string) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 const FRONT_DIR = 'client/src/wall/front';
 const frontFiles = () => readdirSync(join(ROOT, FRONT_DIR)).map((name) => `${FRONT_DIR}/${name}`);
 

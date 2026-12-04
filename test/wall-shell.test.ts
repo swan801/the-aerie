@@ -117,10 +117,8 @@ describe('ISC-196 command answer: THE HOUSE takes the answer to a command the ho
     expect(state!.devices[0]!.state).toBe('playing');
   });
 
-  test('command answer: the shell numbers the answer as it arrives and hands it to the door host, and THE HOUSE takes it', () => {
-    const page = source('client/src/wall/WallPage.tsx');
-    expect(page).toMatch(/setHouseAnswer\(\{ device: entity, at: [a-zA-Z]+\.ask\(\) \}\)/);
-    expect(page).toContain('houseAnswer={houseAnswer}');
+  test('the Aerie wall omits Music while the retained House view accepts a device answer', () => {
+    expect(source('client/src/wall/home/HomeBoard.tsx')).not.toContain('<MusicCard');
     expect(source('client/src/wall/views/WallViewHost.tsx')).toContain('answer={houseAnswer}');
     expect(source('client/src/wall/views/WallHouse.tsx')).toContain('map.answered(answer.device, answer.at)');
   });

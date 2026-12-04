@@ -11,10 +11,15 @@
  * status and the path, never a body Immich sent back.
  */
 
+import type { DB } from '../../db.ts';
+import { photoSource } from './connection.ts';
+
 export type ImmichConfig = { base: string; key: string };
 
 /** Read per call so a test can stand a fake Immich up without a fresh process. */
-export function immichConfig(): ImmichConfig | null {
+export function immichConfig(db?: DB): ImmichConfig | null {
+  const source = photoSource(db);
+  if (source) return source.mode === 'own' ? source : null;
   const url = (process.env.BURROW_IMMICH_URL ?? '').trim().replace(/\/+$/, '');
   const key = (process.env.BURROW_IMMICH_KEY ?? '').trim();
   if (!url || !key) return null;

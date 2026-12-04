@@ -209,7 +209,9 @@ async function handle(
     }
     if (path.startsWith('/api/')) {
       const site = req.headers.get('sec-fetch-site');
-      if (site === 'same-site' || site === 'cross-site') throw forbidden('cross-origin API request refused');
+      const calendarCallback = path === '/api/m/calendar/google/callback' && req.method === 'GET'
+        && req.headers.get('sec-fetch-mode') === 'navigate' && req.headers.get('sec-fetch-dest') === 'document';
+      if ((site === 'same-site' || site === 'cross-site') && !calendarCallback) throw forbidden('cross-origin API request refused');
     }
     if (path.startsWith('/api/')) {
       checkOrigin(req);

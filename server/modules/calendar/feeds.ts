@@ -2,10 +2,9 @@
  * The two feeds: where their credentials come from, and how a row becomes the
  * `CalendarFeed` every surface shows.
  *
- * Credentials live in the ENVIRONMENT and nowhere else — a systemd drop-in
- * `burrow.service.d/calendar.conf` carries them. Nothing is written to the
- * repository, nothing reaches the export, and a refresh token never leaves
- * this process.
+ * Deployment credentials come from the environment. The localhost Web client
+ * can also use a refresh token encrypted in the installation's database.
+ * Neither source of credentials is included in content exports.
  *
  * A feed is CONFIGURED when it has BOTH a refresh token and a calendar id.
  * Anything less is dormant: one honest line at start, `not_connected` on every
@@ -16,6 +15,7 @@ import type { DB } from '../../db.ts';
 import { guestVisible, maskGuest, nameFor } from '../../lib/guests.ts';
 import { getUser } from '../../actor.ts';
 import type { OAuthClient } from './google.ts';
+import { connectedCalendarToken, webCalendarClient } from './google-connection.ts';
 import { FEED_IDS, type CalendarFeed, type CalendarFeedId, type CalendarFeedState } from './types.ts';
 
 /** A feed whose newest successful sync is older than this is `stale`. */
@@ -104,16 +104,18 @@ export function pollMs(): number {
   return Math.max(MIN_POLL_MS, Math.floor(raw));
 }
 
-export function feedConfig(id: CalendarFeedId): FeedConfig {
+export function feedConfig(id: CalendarFeedId, db?: DB): FeedConfig {
   if (id === 'family') {
     const refreshToken = envValue('BURROW_CAL_FAMILY_REFRESH_TOKEN');
     const calendarId = envValue('BURROW_CAL_FAMILY_CALENDAR_ID');
+    const webClient = db && !refreshToken && !calendarId ? webCalendarClient() : null;
+    const webToken = webClient && db ? connectedCalendarToken(db, webClient.clientSecret) : null;
     return {
       id,
-      refreshToken,
-      calendarId,
-      configured: !!refreshToken && !!calendarId,
-      client: oauthClientFor(id),
+      refreshToken: webToken ?? refreshToken,
+      calendarId: webToken ? 'primary' : calendarId,
+      configured: !!webToken || (!!refreshToken && !!calendarId),
+      client: webToken ? webClient : oauthClientFor(id),
       username: null,
       labelOverride: null,
     };
@@ -194,12 +196,12 @@ export function resolvedWorkId(db: DB): { id: string | null; unresolved: boolean
   return { id: learned, unresolved: learned === null };
 }
 
-export function feedConfigs(): FeedConfig[] {
-  return FEED_IDS.map((id) => feedConfig(id));
+export function feedConfigs(db?: DB): FeedConfig[] {
+  return FEED_IDS.map((id) => feedConfig(id, db));
 }
 
-export function anyConfigured(): boolean {
-  return feedConfigs().some(({ configured }) => configured);
+export function anyConfigured(db?: DB): boolean {
+  return feedConfigs(db).some(({ configured }) => configured);
 }
 
 /**
@@ -207,8 +209,8 @@ export function anyConfigured(): boolean {
  * exchange them with. `configured` alone is not enough: a feed can hold a
  * perfectly good refresh token and have nowhere to take it.
  */
-export function liveFeeds(): FeedConfig[] {
-  return feedConfigs().filter(({ configured, client }) => configured && !!client);
+export function liveFeeds(db?: DB): FeedConfig[] {
+  return feedConfigs(db).filter(({ configured, client }) => configured && !!client);
 }
 
 type FeedRow = {
@@ -322,7 +324,7 @@ export function viewFeeds(db: DB, at: number): CalendarFeed[] {
   return FEED_IDS.map((id) => {
     const row = rows.get(id);
     if (row) return viewFeed(db, row, at);
-    const config = feedConfig(id);
+    const config = feedConfig(id, db);
     return {
       id,
       label: labelFor(db, config),
@@ -406,7 +408,7 @@ export function anyStale(feeds: CalendarFeed[]): boolean {
 export function seedFeeds(db: DB, at: number): void {
   const stamp = new Date(at).toISOString();
   db.transaction(() => {
-    for (const config of feedConfigs()) {
+    for (const config of feedConfigs(db)) {
       const person = boundPerson(db, config);
       const label = labelFor(db, config);
       const existing = feedRow(db, config.id);

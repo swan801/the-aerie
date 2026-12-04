@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.ts';
+import { databaseHandles } from './fixtures/database-handles.ts';
 import { COOKIE, createUser } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { HomeAssistantClient, type HAState } from '../server/modules/map/ha.ts';
@@ -91,6 +91,7 @@ const MEMBER_WIDGETS = {
 };
 
 let tmp: string;
+const { createApp, closeDatabases } = databaseHandles();
 let client: HomeAssistantClient | undefined;
 
 function freshApp(): App {
@@ -196,6 +197,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
+  closeDatabases();
   rmSync(tmp, { recursive: true, force: true });
 });
 

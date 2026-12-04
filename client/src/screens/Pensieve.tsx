@@ -9,6 +9,7 @@ import {
   type PensieveYear,
 } from '../api.ts';
 import { DeskMasthead } from '../desk-head.tsx';
+import { ImmichSetup } from './ImmichSetup.tsx';
 import { Icon } from '../icons.tsx';
 import { kept } from '../kept.ts';
 import { forgetOpened, initialOpened, openedIdentity, useOpened, type IdentityRecord } from '../navigation.ts';
@@ -137,7 +138,7 @@ function photoLevel(viewer: Viewer): PensievePhotoLevel | null {
   return item ? openedIdentity({ from: viewer.from, key: viewer.key, photo: item.id }) : null;
 }
 
-export function Pensieve({ now = new Date() }: { now?: Date }) {
+export function Pensieve({ now = new Date(), canSetUpPhotos = false }: { now?: Date; canSetUpPhotos?: boolean }) {
   /** A person's page as it opens: what the store already holds for her, if anything, until her read answers (CONTRACT
    *  7.1 step 5). An answer that said the photo server was away is not an earlier copy worth showing. The seed's call
    *  text is the read's (readPerson), with no signal. */
@@ -423,7 +424,8 @@ export function Pensieve({ now = new Date() }: { now?: Date }) {
 
   return (
     <main className="pv-page">
-      <DeskMasthead heading="The Pensieve" title="The Pensieve" sub={librarySubtitle(library)} />
+      <DeskMasthead heading="Photos" title="Photos" sub={librarySubtitle(library)} />
+      {canSetUpPhotos ? <ImmichSetup /> : null}
       <div className="pv-pad">
         <form
           className="pv-find"
@@ -572,7 +574,7 @@ export function PensieveChapters({
     return (
       <section aria-label="On this day">
         <SectionHead title="On this day" />
-        <SheetLine>{failed ? 'The Pensieve could not be reached just now.' : 'Looking in the Pensieve…'}</SheetLine>
+        <SheetLine>{failed ? 'Photos could not be reached just now.' : 'Loading photos…'}</SheetLine>
       </section>
     );
   }
@@ -710,7 +712,7 @@ export function PensieveFoot({ today, now }: { today: PensieveToday | null; now:
   const at = formatAsOf(today.asOf, now);
   return (
     <p className="pv-asof">
-      Photos live on the house photo server. The Pensieve looks in every 15 minutes{at ? ` · last look ${at}` : ''}
+      Photos live on the house photo server. Photos sync every 15 minutes{at ? ` · last look ${at}` : ''}
     </p>
   );
 }
@@ -751,7 +753,7 @@ export function PensieveResults({
   const count = current && !searching ? `${items.length} for “${query}”` : undefined;
   let line: string | null = null;
   if (!current || searching) line = 'Looking…';
-  else if (current.failed) line = 'The Pensieve could not search just now. Try again in a moment.';
+  else if (current.failed) line = 'Photo search is unavailable right now. Try again in a moment.';
   else if (current.status === 'not_connected' || (current.status === 'offline' && items.length === 0)) line = statusLine(current.status, false);
   else if (items.length === 0) line = `Nothing found for “${query}”. Try another word, a place or a name.`;
   return (
@@ -798,7 +800,7 @@ export function PensievePersonPhotos({
   const face = pensieveSrc(view.person.face);
   let line: string | null = null;
   if (view.items === null) line = 'Looking…';
-  else if (view.failed) line = 'The Pensieve could not find those photos just now.';
+  else if (view.failed) line = 'Those photos could not be loaded.';
   else if (items.length === 0) line = `No photos of ${view.person.name} yet.`;
   return (
     <section aria-label={view.person.name}>
@@ -844,7 +846,7 @@ export function PensieveYearPhotos({
   const items = view.items ?? [];
   let line: string | null = null;
   if (view.items === null) line = 'Looking…';
-  else if (view.failed && items.length === 0) line = `The Pensieve could not open ${view.year} just now.`;
+  else if (view.failed && items.length === 0) line = `Photos could not open ${view.year} just now.`;
   else if (view.status === 'not_connected') line = statusLine('not_connected', false);
   else if (view.status === 'offline' && items.length === 0) line = statusLine('offline', false);
   else if (items.length === 0 && view.nextPage === null) line = `No photos from ${view.year} on the house photo server.`;

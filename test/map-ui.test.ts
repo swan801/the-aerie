@@ -35,7 +35,7 @@ import {
 } from '../client/src/screens/Map.tsx';
 
 const ROOT = join(import.meta.dir, '..');
-const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+const source = (path: string) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 type DeviceControlElement = ReactElement<{
   'aria-pressed'?: boolean;
   onClick: () => void;
