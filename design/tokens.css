@@ -167,6 +167,7 @@
   --on-bg-3:    #b7a679;
   --on-accent:  #e8b93f;   /* accent legible on the ground */
   --on-ok:      #8fd0a8;   /* success legible on the ground */
+  --on-chip:    #ffffff;   /* event labels on saturated calendar chips */
 
   /* accents */
   --accent:     #8e2b2b;   /* oxblood — actions, counts, CTA */
@@ -184,6 +185,7 @@
      family is derived from --accent-2 / --on-ok, work from --accent / --on-accent. */
   --cal-family:    #0f4c4a;
   --cal-work:      #8e2b2b;
+  --cal-doctor:    #c65d18;
   --cal-today:     #8e2b2b;
   --on-cal-family: #8fd0a8;
   --on-cal-work:   #e8b93f;
@@ -226,6 +228,7 @@
   --on-bg-3:    #bd9a63;
   --on-accent:  #f0a03a;
   --on-ok:      #aada8c;
+  --on-chip:    #ffffff;
 
   --accent:     #b4460f;   /* pumpkin */
   --accent-ink: #8f370b;
@@ -241,6 +244,7 @@
      deepest cream (--surface-3); the ground inks are --on-ok / --on-accent. */
   --cal-family:    #375326;
   --cal-work:      #8a350b;
+  --cal-doctor:    #c65d18;
   --cal-today:     #8a350b;
   --on-cal-family: #aada8c;
   --on-cal-work:   #f0a03a;
@@ -299,6 +303,7 @@
   --on-bg-3:    #d9c9a8;
   --on-accent:  #f6c95a;
   --on-ok:      #b4e3ba;
+  --on-chip:    #ffffff;
 
   /* accents */
   --accent:     #307c53;   /* holly green: actions, counts, CTA */
@@ -313,6 +318,7 @@
   /* The Calendar: family from --accent-2 / --on-ok, work from --accent-ink / --on-accent. */
   --cal-family:    #145452;
   --cal-work:      #1f5a3c;
+  --cal-doctor:    #c65d18;
   --cal-today:     #1f5a3c;
   --on-cal-family: #b4e3ba;
   --on-cal-work:   #f6c95a;
@@ -370,6 +376,7 @@
   --on-bg-3:    #d9c9a8;
   --on-accent:  #f6c95a;
   --on-ok:      #b4e3ba;
+  --on-chip:    #ffffff;
 
   --accent:     #cc3440;   /* cranberry */
   --accent-ink: #8e1f2b;
@@ -382,6 +389,7 @@
 
   --cal-family:    #145452;
   --cal-work:      #8e1f2b;
+  --cal-doctor:    #c65d18;
   --cal-today:     #8e1f2b;
   --on-cal-family: #b4e3ba;
   --on-cal-work:   #f6c95a;
@@ -438,6 +446,7 @@
   --on-bg-3:    #d9c9a8;
   --on-accent:  #f6c95a;
   --on-ok:      #b4e3ba;
+  --on-chip:    #ffffff;
 
   --accent:     #cc3440;   /* cranberry */
   --accent-ink: #8e1f2b;
@@ -450,6 +459,7 @@
 
   --cal-family:    #145452;
   --cal-work:      #8e1f2b;
+  --cal-doctor:    #c65d18;
   --cal-today:     #8e1f2b;
   --on-cal-family: #b4e3ba;
   --on-cal-work:   #f6c95a;

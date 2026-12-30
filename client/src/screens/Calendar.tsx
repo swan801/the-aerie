@@ -302,8 +302,11 @@ export function eventTimeLabel(event: CalendarEvent): string {
  */
 function EventChip({ event, feeds }: { event: CalendarEvent; feeds: CalendarFeed[] }) {
   const label = event.feed === 'work' ? feedLabel(feeds, 'work') : null;
+  const eventType = event.event_type === 'appointment' && /\b(?:dr|doctor|dentist|dental|physician)\b/i.test(event.title)
+    ? 'doctor'
+    : event.event_type ?? 'family';
   return (
-    <span className="cal-chip" data-feed={event.feed}>
+    <span className="cal-chip" data-feed={event.feed} data-local={event.local ? 'true' : 'false'} data-event-type={eventType}>
       <span className="cal-chip-dot" aria-hidden="true" />
       <span className="cal-chip-text">
         {event.all_day ? null : (
@@ -387,11 +390,15 @@ export function DayDetail({
   events,
   feeds,
   onClose,
+  onEdit,
+  onNew,
 }: {
   day: string;
   events: CalendarEvent[];
   feeds: CalendarFeed[];
   onClose?: () => void;
+  onEdit?: (eventId: string) => void;
+  onNew?: () => void;
 }) {
   // On phone widths the detail is a fixed bottom sheet over the month. Without
   // this lock, a finger dragging the sheet scrolls the month BEHIND it (met on
@@ -412,14 +419,17 @@ export function DayDetail({
     >
       <div className="cal-detail-head">
         <h2>{LONG_DATE(noonUtc(day))}</h2>
-        {onClose ? <button
-          className="cal-detail-close"
-          type="button"
-          aria-label="Close this day"
-          onClick={onClose}
-        >
-          <Icon name="close" />
-        </button> : null}
+        <div className="cal-detail-actions">
+          {onNew ? <button className="cal-detail-add" type="button" onClick={onNew}>Add event</button> : null}
+          {onClose ? <button
+            className="cal-detail-close"
+            type="button"
+            aria-label="Close this day"
+            onClick={onClose}
+          >
+            <Icon name="close" />
+          </button> : null}
+        </div>
       </div>
       {events.length === 0 ? (
         <p className="cal-detail-empty">Nothing on this day.</p>
@@ -437,6 +447,8 @@ export function DayDetail({
               {event.location ? (
                 <span className="cal-detail-where">{event.location}</span>
               ) : null}
+              {event.audience ? <span className="cal-detail-where">For {event.audience.name}</span> : null}
+              {event.local && onEdit ? <button type="button" className="cal-detail-edit" onClick={() => onEdit(event.id.slice('family:'.length))}>Edit</button> : null}
             </li>
           ))}
         </ul>
@@ -453,6 +465,7 @@ export type CalendarViewProps = {
   reachable: boolean;
   now: Date;
   keeper: boolean;
+  canAdd?: boolean;
   view?: CalendarViewMode;
   week?: string;
   onMonth: (delta: number) => void;
@@ -462,6 +475,8 @@ export type CalendarViewProps = {
   onOpenDay: (day: string) => void;
   onCloseDay: () => void;
   onKeeper: () => void;
+  onNew?: () => void;
+  onEdit?: (eventId: string) => void;
 };
 
 export function CalendarView({
@@ -472,6 +487,7 @@ export function CalendarView({
   reachable,
   now,
   keeper,
+  canAdd = false,
   view = 'month',
   week = sundayOf(today),
   onMonth,
@@ -481,6 +497,8 @@ export function CalendarView({
   onOpenDay,
   onCloseDay,
   onKeeper,
+  onNew = onKeeper,
+  onEdit,
 }: CalendarViewProps) {
   const feeds = range?.feeds ?? [];
   const grid = monthGrid(cursor);
@@ -542,7 +560,7 @@ export function CalendarView({
         </div>
 
         {view === 'today' ? (
-          <DayDetail day={today} events={byDay.get(today) ?? []} feeds={feeds} />
+        <DayDetail day={today} events={byDay.get(today) ?? []} feeds={feeds} onEdit={onEdit} />
         ) : <>
         {view === 'month' ? (
           <div className="cal-monthbar">
@@ -673,6 +691,8 @@ export function CalendarView({
                 events={byDay.get(selected) ?? []}
                 feeds={feeds}
                 onClose={onCloseDay}
+                onEdit={onEdit}
+                onNew={canAdd ? onNew : undefined}
               />
             </>
           ) : null}
@@ -749,6 +769,7 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
       reachable={reachable}
       now={new Date()}
       keeper={me.role === 'admin'}
+      canAdd={me.role === 'admin' || !!me.homework_manager}
       view={view}
       week={week}
       onMonth={(delta) => {
@@ -782,6 +803,8 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
       onOpenDay={(day) => setSelected((current) => (current === day ? null : day))}
       onCloseDay={() => setSelected(null)}
       onKeeper={() => go('/calendar/keeper')}
+      onNew={() => go(`/calendar/new?date=${encodeURIComponent(selected ?? '')}`)}
+      onEdit={(eventId) => go(`/calendar/edit/${encodeURIComponent(eventId)}`)}
     />
   );
 }

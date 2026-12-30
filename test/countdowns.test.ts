@@ -39,6 +39,7 @@ afterEach(() => {
 function isolateEnv(vars: Record<string, string> = {}): void {
   const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
   for (const [key] of saved) delete process.env[key];
+  process.env.BURROW_FAMILY_CONFIG = import.meta.dir + '/../data/family.json';
   Object.assign(process.env, { BURROW_TZ: ZONE, ...vars });
   cleanups.push(() => {
     for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];

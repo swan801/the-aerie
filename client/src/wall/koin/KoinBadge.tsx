@@ -1,3 +1,4 @@
+import { useBranding } from '../../branding-context.tsx';
 /**
  * A child's Burrow Koin under her ring on the home board (run ISA
  * wall-kit F9, ISC-79, ISC-80, ISC-88, ISC-137): lane G's
@@ -33,18 +34,19 @@ const MARK_PX = 38, DROP_PX = 46;
 
 /** The badge as drawn: pure, so a test renders every state. `arriving` is the earn arriving now, if any; `kit` is a test's own lists. */
 export function KoinBadgeView({ koin, name, arriving = null, kit = KIT }: KoinBadgeProps & { arriving?: { seq: number; amount: number } | null; kit?: KitLists }) {
+  const { coinName } = useBranding();
   if (!koin) return null;
   const owes = koin.balance < 0;
   const drop = <span className="wall-koin-drop" data-picture="koin-small"><KitPicture place="root" name="koin-small" on="card" size={DROP_PX} kit={kit} /></span>;
   return (
-    <span className="wall-koin" data-owes={owes ? 'true' : undefined} role="img" aria-label={`${koinSaid(name, koin.balance)}${arriving ? `, ${arriving.amount} just earned` : ''}`}>
+    <span className="wall-koin" data-owes={owes ? 'true' : undefined} role="img" aria-label={`${koinSaid(name, koin.balance, coinName)}${arriving ? `, ${arriving.amount} just earned` : ''}`}>
       {owes
         ? <span className="wall-koin-owes"><small>owes</small><b>{-koin.balance}</b></span>
         : <><span className="wall-koin-mark" data-picture="koin" aria-hidden="true"><KitPicture place="root" name="koin" on="card" size={MARK_PX} kit={kit} /></span><b>{koin.balance}</b></>}
       {arriving ? (
         <span className="wall-koin-arrive" key={arriving.seq} aria-hidden="true">
           {drop}{drop}{drop}
-          <span className="wall-koin-plus">+{arriving.amount}<small>Koin</small></span>
+          <span className="wall-koin-plus">+{arriving.amount}<small>{coinName}</small></span>
         </span>
       ) : null}
     </span>

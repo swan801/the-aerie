@@ -91,6 +91,7 @@ async function house() {
   const cache = mkdtempSync(join(tmpdir(), 'pensieve-contract-'));
   cleanups.push(() => rmSync(cache, { recursive: true, force: true }));
   for (const [key] of saved) delete process.env[key];
+  process.env.BURROW_FAMILY_CONFIG = import.meta.dir + '/../data/family.json';
   Object.assign(process.env, { BURROW_TZ: ZONE, BURROW_PENSIEVE_CACHE: cache, BURROW_IMMICH_URL: fake.url, BURROW_IMMICH_KEY: KEY });
   cleanups.push(() => {
     for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];

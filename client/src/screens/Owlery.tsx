@@ -1,3 +1,4 @@
+export { OwlPortrait, FlyingOwl } from '../OwlArtwork.tsx';
 import {
   useEffect,
   useRef,
@@ -8,8 +9,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { DEFAULT_BRANDING, type PostBird } from '../../../branding.ts';
-import { Swan } from '../Swan.tsx';
+import { DEFAULT_BRANDING, messengerLabel, messengerWords, type PostBird } from '../../../branding.ts';
+import { MessengerArtwork } from '../MessengerArtwork.tsx';
 import {
   api,
   isRefusal,
@@ -559,104 +560,6 @@ type CanvasDragSession = {
   active: boolean;
   holdTimer: ReturnType<typeof setTimeout> | null;
 };
-
-function OwlPortrait({ portrait }: { portrait: Owl['portrait'] }) {
-  let drawing: ReactNode;
-
-  if (portrait === 1) {
-    drawing = (
-      <>
-        <path d="M16 34 q0 -22 16 -22 q16 0 16 22 q0 20 -16 20 q-16 0 -16 -20 z" />
-        <path d="M32 19 q9 -2 11 7 q2 10 -11 17 q-13 -7 -11 -17 q2 -9 11 -7 z" />
-        <circle cx="26" cy="30" r="1.7" fill="currentColor" stroke="none" />
-        <circle cx="38" cy="30" r="1.7" fill="currentColor" stroke="none" />
-        <path d="M32 33 l-1.8 3.4 h3.6 z" />
-        <path d="M27 50 q2.5 2.4 5 0 M32 50 q2.5 2.4 5 0" />
-      </>
-    );
-  } else if (portrait === 2) {
-    drawing = (
-      <>
-        <path d="M15 35 q0 -23 17 -23 q17 0 17 23 q0 19 -17 19 q-17 0 -17 -19 z" />
-        <circle cx="25" cy="29" r="6.5" />
-        <circle cx="39" cy="29" r="6.5" />
-        <circle cx="25" cy="29" r="1.6" fill="currentColor" stroke="none" />
-        <circle cx="39" cy="29" r="1.6" fill="currentColor" stroke="none" />
-        <path d="M32 33 l-2.6 4.4 h5.2 z" />
-        <path d="M24 45 q3 3 6 0 M34 45 q3 3 6 0" />
-        <path d="M27 54 v4 M37 54 v4" />
-      </>
-    );
-  } else if (portrait === 3) {
-    drawing = (
-      <>
-        <path d="M17 35 q-2 -21 15 -23 q17 2 15 23 q2 17 -15 19 q-17 -2 -15 -19 z" />
-        <path d="M21 15 l-4 -8 9 5 z M43 15 l4 -8 -9 5 z" />
-        <path d="M19 25 l10 -3 M45 25 l-10 -3" />
-        <circle cx="25" cy="31" r="5.5" />
-        <circle cx="39" cy="31" r="5.5" />
-        <circle cx="25" cy="31" r="1.5" fill="currentColor" stroke="none" />
-        <circle cx="39" cy="31" r="1.5" fill="currentColor" stroke="none" />
-        <path d="M32 34 l-2.4 4 h4.8 z" />
-        <path d="M25 45 q3 3 6 0 M33 45 q3 3 6 0" />
-      </>
-    );
-  } else {
-    drawing = (
-      <>
-        <path d="M15 35 q0 -23 17 -23 q17 0 17 23 q0 19 -17 19 q-17 0 -17 -19 z" />
-        <path d="M21 29 q3.5 3.5 7 0 M36 29 q3.5 3.5 7 0" />
-        <path d="M32 33 l-2.4 4.2 h4.8 z" />
-        <path d="M23 44 q3 3 6 0 M33 44 q3 3 6 0" />
-        <path d="M27 54 v4 M37 54 v4" />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <svg
-        viewBox="0 0 64 64"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {drawing}
-      </svg>
-    </>
-  );
-}
-
-export function FlyingOwl() {
-  return (
-    <>
-    <svg
-      className="ow-fly"
-      viewBox="0 0 88 44"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <ellipse cx="46" cy="23" rx="13" ry="7.5" />
-      <circle cx="62" cy="16" r="6.2" />
-      <path d="M58 11 l-1.5 -4.5 4 2 z M65 10.5 l3 -3.8 .5 4.4 z" />
-      <circle cx="63" cy="15" r="2.1" />
-      <circle cx="63" cy="15" r="1" fill="currentColor" stroke="none" />
-      <path d="M68.5 17.5 l4 1.2 -4 1.6" />
-      <path d="M44 17 q-8 -13 -24 -11 q11 5 16 13" />
-      <path d="M40 29 q-9 7 -19 7 q9 2 17 -2" />
-      <rect x="50" y="30" width="11" height="8" rx="1" />
-      <path d="M50 30 l5.5 4 5.5 -4" />
-    </svg>
-    </>
-  );
-}
 
 export function postDay(value: string): string {
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
@@ -1613,6 +1516,8 @@ function ComposeView({
         zIndex: canvasLayer('ink'),
       }
     : null;
+  const recipientSelected = audience.trim().length > 0;
+
   const ready =
     (sentAwaitingMailbox && !pending) ||
     (!pending &&
@@ -1672,6 +1577,8 @@ function ComposeView({
             </div>
           </fieldset>
 
+          {recipientSelected ? (
+            <>
           <div
             className={`ow-parch ow-tool-${tool}${carriedStamp ? ' ow-stamp-holding' : ''}`}
             ref={parchmentRef}
@@ -1976,20 +1883,28 @@ function ComposeView({
             />
           ) : null}
 
-          <p className="ow-disclosure">
-            <b>Mommy and Daddy can read the post.</b>{' '}
-            That is the house rule, said out loud — the owls keep everything else to themselves.
-          </p>
-          {notice ? <p className="ow-error" aria-live="polite">{notice}</p> : null}
-          <button className="cta ow-compose-send" type="submit" disabled={!ready}>
-            {sentAwaitingMailbox
-              ? 'Try the mailbox again'
-              : recording ? 'Finish your recording first' : `Give it to ${mailbox.owl.name}`}
-          </button>
+              <p className="ow-disclosure">
+                <b>Mommy and Daddy can read the post.</b>{' '}
+                That is the house rule, said out loud — the owls keep everything else to themselves.
+              </p>
+              {notice ? <p className="ow-error" aria-live="polite">{notice}</p> : null}
+              <button className="cta ow-compose-send" type="submit" disabled={!ready}>
+                {sentAwaitingMailbox
+                  ? 'Try the mailbox again'
+                  : recording ? 'Finish your recording first' : `Give it to ${mailbox.owl.name}`}
+              </button>
+            </>
+          ) : (
+            <p className="ow-quiet">
+              Choose who should receive your letter.
+            </p>
+          )}
         </form>
-        <p className="ow-quiet">
-          {mailbox.owl.name} takes somewhere between two and ten minutes. She has her ways.
-        </p>
+        {recipientSelected ? (
+          <p className="ow-quiet">
+            Your messenger will deliver your letter in two minutes.
+          </p>
+        ) : null}
       </div>
     </main>
   );
@@ -2346,7 +2261,6 @@ function composeOpen(box: Mailbox | null): boolean {
 export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DEFAULT_BRANDING.postBird }: {
   me: Person; postName?: string; postBird?: PostBird;
 }) {
-  const birdLabel = postBird === 'swan' ? 'Swan' : 'Owl';
   const [reopened] = useState(owleryReopening);
   const [view, setView] = useState<OwleryView>(() => reopened?.view ?? owleryOpening(me.id).view);
   // The letter being read. It stays while a reply to it is written, so Back from the reply shows the letter again.
@@ -2358,6 +2272,18 @@ export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DE
   const [letterFailed, setLetterFailed] = useState<{ id: string; gone: boolean } | null>(null);
   const [replyTo, setReplyTo] = useState<string | null>(() => reopened ? reopened.replyTo : owleryOpening(me.id).replyTo);
   const [mailbox, setMailbox] = useState<Mailbox | null>(() => kept(() => api.mailbox()) ?? null);
+
+  const personalAnimal =
+    mailbox?.messenger_animal ?? postBird;
+
+  const incomingAnimal =
+    mailbox?.incoming_animal ?? personalAnimal;
+
+  const outgoingAnimal =
+    mailbox?.outgoing_animal ?? postBird;
+
+  const birdLabel = messengerLabel(personalAnimal);
+
   const [outbox, setOutbox] = useState<OutboxLetter[] | null>(() => kept(() => api.outbox())?.letters ?? null);
   const [outboxLoading, setOutboxLoading] = useState(false);
   const [outboxError, setOutboxError] = useState<string | null>(null);
@@ -2365,6 +2291,7 @@ export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DE
   const [portrait, setPortrait] = useState<Owl['portrait']>(2);
   const [owlName, setOwlName] = useState('');
   const [pending, setPending] = useState(false);
+  const [openingLetterId, setOpeningLetterId] = useState<string | null>(null);
   const [feeding, setFeeding] = useState(false);
   const [preening, setPreening] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -2454,6 +2381,53 @@ export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DE
       });
   }, []);
 
+  // Refresh the mailbox without interrupting writing,
+  // reading, or messenger care operations.
+  useEffect(() => {
+    if (view !== 'mailbox' || pending || feeding || preening) return;
+
+    let active = true;
+    let refreshing = false;
+
+    const refreshMailbox = async () => {
+      if (!active || refreshing) return;
+      refreshing = true;
+
+      try {
+        const next = await api.mailbox();
+
+        if (active && pageNow.current.view === 'mailbox') {
+          setMailbox(next);
+        }
+      } catch (error: unknown) {
+        if (active && isRefusal(error)) {
+          setMailbox(null);
+          setOutbox(null);
+          setPeople([]);
+          setReading(null);
+          setReplyTo(null);
+          setNotice('Mail access is no longer available.');
+        }
+        // Temporary failures retain the last successful mailbox.
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    void refreshMailbox();
+
+    const mailboxTimer =
+      window.setInterval(refreshMailbox, 15_000);
+
+    window.addEventListener('focus', refreshMailbox);
+
+    return () => {
+      active = false;
+      window.clearInterval(mailboxTimer);
+      window.removeEventListener('focus', refreshMailbox);
+    };
+  }, [me.id, me.role, view, pending, feeding, preening]);
+
   async function chooseOwl(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = owlName.trim();
@@ -2504,6 +2478,28 @@ export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DE
       setNotice(error instanceof Error ? error.message : 'your owl could not be preened');
     } finally {
       setPreening(false);
+    }
+  }
+
+  async function breakSealedLetter(letter: Letter) {
+    if (openingLetterId !== null) return;
+    setOpeningLetterId(letter.id);
+    setNotice(null);
+    try {
+      await api.openLetter(letter.id);
+      const [truth, nextMailbox] = await Promise.all([
+        api.letter(letter.id),
+        api.mailbox(),
+      ]);
+      setLetterFailed(null);
+      setLetterWaiting(null);
+      setReading({ letter, opened: truth });
+      setMailbox(nextMailbox);
+      setView('letter');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'the seal did not open');
+    } finally {
+      setOpeningLetterId(null);
     }
   }
 
@@ -2703,7 +2699,7 @@ export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DE
                     }}
                   >
                     <span className="ow-ring">
-                      {postBird === 'swan' ? <Swan portrait={option} /> : <OwlPortrait portrait={option} />}
+                      <MessengerArtwork animal={personalAnimal} portrait={option} />
                     </span>
                   </button>
                 ))}
@@ -2758,7 +2754,7 @@ export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DE
         <div className="ow-column">
           <section className="ow-owlrow" aria-label={`${mailbox.owl.name}'s flight status`}>
             <span className="ow-ring" data-care={owlRingState(mailbox.care)}>
-              {postBird === 'swan' ? <Swan portrait={mailbox.owl.portrait} /> : <OwlPortrait portrait={mailbox.owl.portrait} />}
+              <MessengerArtwork animal={personalAnimal} portrait={mailbox.owl.portrait} />
               {mailbox.care?.hungry || mailbox.care?.ruffled ? (
                 <span className="ow-care-badge" aria-hidden="true">
                   {mailbox.care.hungry ? '🍖' : null}
@@ -2847,8 +2843,8 @@ export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DE
 
           {mailbox.owl_away ? (
             <>
-              <section className="ow-flight ow-outbound-flight" aria-label={`${birdLabel} in flight`}>
-                {postBird === 'swan' ? <Swan className="ow-fly" /> : <FlyingOwl />}
+              <section className="ow-flight ow-outbound-flight" aria-label={`${messengerLabel(outgoingAnimal)} in flight`}>
+                <MessengerArtwork animal={outgoingAnimal} delivery className="ow-fly" />
               </section>
               <p className="ow-quiet">
                 She'll be home when the letter is delivered.<br />
@@ -2859,9 +2855,9 @@ export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DE
 
           {mailbox.flights_in > 0 ? (
             <section className="ow-flight">
-              {postBird === 'swan' ? <Swan className="ow-fly" /> : <FlyingOwl />}
+              <MessengerArtwork animal={incomingAnimal} delivery className="ow-fly" />
               <div>
-                {postBird === 'swan' ? 'A swan is on its way to you…' : 'An owl is winging its way to you…'}
+                {messengerWords(incomingAnimal)} is on its way to you…
                 <span>You'll know whose when it lands.</span>
               </div>
             </section>
@@ -2885,13 +2881,10 @@ export function Owlery({ me, postName = DEFAULT_BRANDING.postName, postBird = DE
                     <button
                       className="ow-seal-button"
                       type="button"
-                      onClick={() => {
-                        setLetterWaiting(null);
-                        setReading({ letter, opened: null });
-                        setView('letter');
-                      }}
+                      disabled={openingLetterId !== null}
+                      onClick={() => void breakSealedLetter(letter)}
                     >
-                      Break the seal
+                      {openingLetterId === letter.id ? 'Opening…' : 'Break the seal'}
                     </button>
                   </article>
                 );

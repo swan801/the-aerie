@@ -3,6 +3,7 @@ import { badRequest } from './lib/http.ts';
 
 export type Perch = {
   letters: number;
+  flights_in: number;
   prayers: { count: number; fresh: boolean };
   copywork: { count: number; fresh: boolean };
   devotions: { count: number; fresh: boolean };
@@ -29,8 +30,19 @@ export function perchFor(db: DB, userId: string, at = new Date()): Perch {
       )
       .get(userId, atIso)?.n ?? 0;
 
+  const flightsIn =
+    db
+      .query<{ n: number }, [string, string]>(
+        `SELECT COUNT(*) AS n
+           FROM owlery_letters
+          WHERE audience = ?
+            AND deliver_at > ?`,
+      )
+      .get(userId, atIso)?.n ?? 0;
+
   return {
     letters,
+    flights_in: flightsIn,
     prayers: { count: 0, fresh: false },
     copywork: { count: 0, fresh: false },
     devotions: { count: 0, fresh: false },

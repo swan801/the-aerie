@@ -342,8 +342,11 @@ describe("her owl's corner", () => {
     expect(owlerySource).toContain('className="ow-trinkets"');
     expect(owlerySource).toContain('🫙 The treat jar is full — it always is.');
     expect(owlerySource).toContain('Her first trinket comes at 5 letters.');
-    expect(owlerySource).not.toContain('<use ');
-    expect(owlerySource.match(/<svg\b/g) ?? []).toHaveLength(6);
+    const artwork = readFileSync(new URL('../client/src/OwlArtwork.tsx', import.meta.url), 'utf8');
+    expect(owlerySource).toContain('<MessengerArtwork animal={personalAnimal}');
+    const owlSources = owlerySource + artwork;
+    expect(owlSources).not.toContain('<use ');
+    expect(owlSources.match(/<svg\b/g) ?? []).toHaveLength(6);
     expect(cornerSource).toContain(
       '{notice ? <p className="ow-error" aria-live="polite">{notice}</p> : null}',
     );

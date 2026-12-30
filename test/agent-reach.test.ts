@@ -189,7 +189,12 @@ describe('the agent-reach audit', () => {
     expect(result.grantedKeeperScopes.length).toBe(MODULES.length);
     expect(result.missingKeeperScopes).toEqual([]);
 
-    const integrationSessionRoutes = [
+    const personalSessionRoutes = [
+      'GET /api/me/messenger',
+      'PUT /api/me/messenger',
+      'POST /api/m/calendar/local-events',
+      'PATCH /api/m/calendar/local-events/:id',
+      'DELETE /api/m/calendar/local-events/:id',
       'GET /api/m/calendar/google/callback',
       'GET /api/m/pensieve/connection',
       'POST /api/m/pensieve/connection/test',
@@ -198,7 +203,7 @@ describe('the agent-reach audit', () => {
     const closed = result.keeperBlocked.map((row) => `${row.method} ${row.path}`).sort();
     const expected = result.rows
       .filter(row => isCoreAdmin(row) || isPatAlone(row) || isKoinPhoneOnly(row) ||
-        integrationSessionRoutes.includes(`${row.method} ${row.path}`))
+        personalSessionRoutes.includes(`${row.method} ${row.path}`))
       .map((row) => `${row.method} ${row.path}`)
       .sort();
     expect(expected.length).toBeGreaterThanOrEqual(22);
@@ -210,7 +215,7 @@ describe('the agent-reach audit', () => {
 
     expect(
       result.keeperBlocked.filter((row) => !isCoreAdmin(row)).map((row) => `${row.method} ${row.path}`).sort(),
-    ).toEqual([...integrationSessionRoutes,
+    ).toEqual([...personalSessionRoutes,
       'PATCH /api/m/tasks/koin/items/:id',
       'POST /api/m/calendar/countdowns/voice',
       'POST /api/m/calendar/events/voice',
@@ -229,7 +234,7 @@ describe('the agent-reach audit', () => {
         .filter((row) => row.path.startsWith('/api/m/') && !REACHED(row.keeper, row.keeperHidden))
         .map((row) => `${row.method} ${row.path} → ${row.keeper}`)
         .sort(),
-    ).toEqual([...integrationSessionRoutes.map(route => `${route} → 403`),
+    ).toEqual([...personalSessionRoutes.filter(route => route.includes('/api/m/')).map(route => `${route} → 403`),
       'PATCH /api/m/tasks/koin/items/:id → 403',
       'POST /api/m/calendar/countdowns/voice → 403',
       'POST /api/m/calendar/events/voice → 403',

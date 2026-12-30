@@ -111,6 +111,8 @@ export type User = {
   pronoun: Pronoun;
   /** The word the children call this person by (Dad, Mom); render-only, through the name seam. */
   called: string | null;
+  homework_manager?: number;
+  messenger_animal?: string | null;
 };
 
 export type Actor =
@@ -233,7 +235,15 @@ export function requireScope(actor: Actor, scope: string): void {
 export function getUserByUsername(db: DB, raw: unknown): User | null {
   const username = usernameValue(raw);
   // guests: returns no other person's name: identity or authorization lookup
-  return db.query<User, [string]>('SELECT * FROM users WHERE username = ?').get(username) ?? null;
+  const byUsername = db.query<User, [string]>('SELECT * FROM users WHERE username = ?').get(username);
+  if (byUsername) return byUsername;
+  // A household's called word is a friendly sign-in alias (Pops, GeeGee, etc.).
+  // It is only a fallback after the real username lookup and must be unique, so
+  // an alias can never shadow a real account identifier or select ambiguously.
+  // guests: returns no other person's name: sign-in resolves only the authenticating account
+  return db.query<User, [string]>(
+    'SELECT * FROM users WHERE lower(called) = ? COLLATE NOCASE AND called IS NOT NULL GROUP BY lower(called) HAVING COUNT(*) = 1',
+  ).get(username) ?? null;
 }
 
 export function listUsers(db: DB): User[] {

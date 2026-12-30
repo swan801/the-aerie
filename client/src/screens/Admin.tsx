@@ -1,3 +1,4 @@
+import { HouseholdSettings } from './HouseholdSettings.tsx';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   api,
@@ -32,7 +33,7 @@ import { GuidedSettings } from '../GuidedSettings.tsx';
 import { KeeperMapArea } from './KeeperMap.tsx';
 import { TasksKeeperArea } from './TasksKeeper.tsx';
 
-type AdminView = 'people' | 'memory' | 'map' | 'tasks' | 'stats' | 'history' | 'keys';
+type AdminView = 'household' | 'people' | 'memory' | 'map' | 'tasks' | 'stats' | 'history' | 'keys';
 type PersonForm = {
   name: string;
   username: string;
@@ -55,6 +56,7 @@ type PendingBulk = { action: AdminBulkAction; deck?: string };
 export type GuestModuleOption = { id: string; label: string };
 
 const AREAS: { id: AdminView; label: string; note: string }[] = [
+  { id: 'household', label: 'Household Settings', note: 'identity & preferences' },
   { id: 'people', label: 'People & secrets', note: 'who lives here' },
   { id: 'memory', label: 'The Remembrall', note: 'schedules & shelves' },
   { id: 'map', label: 'The Map', note: 'rooms & live marks' },
@@ -365,6 +367,8 @@ export function Admin({ remembrall }: { remembrall?: Person['remembrall'] } = {}
       </nav>
 
       <div className="ad-work">
+        {view === 'household' && <HouseholdSettings />}
+
         <div hidden={view !== 'people'}><PeopleArea /></div>
         <div hidden={view !== 'memory'}>{remembrall === 'decks' ? <RemembrallMoved /> : <RemembrallArea />}</div>
         <div hidden={view !== 'map'}><KeeperMapArea /></div>
@@ -964,7 +968,7 @@ function PeopleArea() {
                 disabled={pending}
                 onClick={() => void seeBurrowAs(editingPerson)}
               >
-                See the Burrow as {editingPerson.name}
+                See the household as {editingPerson.name}
               </button>
             ) : null}
             {editingPerson.locked ? (

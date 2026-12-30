@@ -31,7 +31,7 @@ import { seedUsers, userId } from '../server/seed.ts';
 
 const EXPECTED_TABLES = [
   'calendar_countdown_hidden', 'calendar_countdowns', 'calendar_events', 'calendar_feeds',
-  'calendar_google_connection', 'calendar_wall_events', 'calendar_wall_setting',
+  'calendar_google_connection', 'calendar_local_events', 'calendar_wall_events', 'calendar_wall_setting',
   'calendar_wall_visibility', 'calendar_wall_writes',
 ];
 
@@ -125,6 +125,10 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
     expect(navigation().find(({ href }) => href === '/calendar')).toEqual(calendar.nav);
     expect(calendar.migrations.map(({ name }) => name)).toEqual([
       'calendar/001_schema.sql',
+      'calendar/007_local_events.sql',
+      'calendar/004_local_event_metadata.sql',
+      'calendar/005_local_event_sharing.sql',
+      'calendar/006_doctor_event_type.sql',
       'calendar/002_wall_events.sql',
       'calendar/003_countdowns.sql',
       'calendar/090_wall_visibility.sql',
@@ -135,6 +139,10 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
     ).toEqual([
       { method: 'GET', path: '/state', scope: 'calendar:read', admin: undefined },
       { method: 'GET', path: '/events', scope: 'calendar:read', admin: undefined },
+      { method: 'POST', path: '/local-events', scope: 'calendar:write', admin: undefined },
+      { method: 'GET', path: '/local-events/:id', scope: 'calendar:read', admin: undefined },
+      { method: 'PATCH', path: '/local-events/:id', scope: 'calendar:write', admin: undefined },
+      { method: 'DELETE', path: '/local-events/:id', scope: 'calendar:write', admin: undefined },
       { method: 'GET', path: '/today', scope: 'calendar:read', admin: undefined },
       { method: 'GET', path: '/keeper', scope: 'calendar:read', admin: true },
       { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true },
@@ -623,4 +631,46 @@ describe('seeding a feed twice is harmless', () => {
     ).toBe(2);
     db.close();
   });
+});
+
+test('private local events stay creator-only even for other editors', async () => {
+  const app = freshApp();
+  try {
+    const owner = sessionFor(app, 'Alex');
+    const other = sessionFor(app, 'Nora');
+    const event = { title: 'Private fixture', shared: false, all_day: true, start_date: '2026-12-01' };
+    const request = (cookie: string, method: string, suffix = '') =>
+      app.fetch(new Request('http://burrow.local/api/m/calendar/local-events' + suffix, {
+        method, headers: { cookie, host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json' },
+        body: method === 'POST' || method === 'PATCH' ? JSON.stringify(event) : undefined,
+      }));
+    expect((await request(other, 'POST')).status).toBe(403);
+    const added = await request(owner, 'POST');
+    expect(added.status).toBe(200);
+    const { id } = await added.json() as { id: string };
+    const suffix = '/' + id.replace(/^family:/, '');
+    app.db.query('UPDATE users SET homework_manager = 1 WHERE id = ?').run(userId('Nora'));
+    expect((await request(other, 'POST')).status).toBe(200);
+    for (const method of ['GET', 'PATCH', 'DELETE']) {
+      expect((await request(other, method, suffix)).status).toBe(404);
+      expect((await request(owner, method, suffix)).status).toBe(200);
+    }
+  } finally {
+    app.db.close();
+  }
+});
+
+test('reopening a development calendar respects the previous local migration name', () => {
+  const path = join(tmp, rid('legacy-calendar') + '.sqlite');
+  const db = openDb(path, allMigrations());
+  db.query("UPDATE _migrations SET name = 'calendar/002_local_events.sql' WHERE name = 'calendar/007_local_events.sql'").run();
+  db.close();
+  const reopened = openDb(path, allMigrations());
+  try {
+    expect(reopened.query("SELECT name FROM _migrations WHERE name LIKE 'calendar/%_local_events.sql'").all())
+      .toEqual([{ name: 'calendar/002_local_events.sql' }]);
+    expect(reopened.query('PRAGMA foreign_key_check').all()).toEqual([]);
+  } finally {
+    reopened.close();
+  }
 });

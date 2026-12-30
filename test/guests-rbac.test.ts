@@ -246,6 +246,7 @@ describe('guest RBAC and Keeper API', () => {
         glyph: '🕯',
         role: 'guest',
         slug: 'nana',
+        homework_manager: false,
       },
       nav: [
         { label: 'Home', glyph: '🏠', href: '/', order: 10 },
@@ -376,6 +377,7 @@ describe('guest RBAC and Keeper API', () => {
         glyph: '🐈',
         role: 'member',
         slug: 'nora',
+        homework_manager: false,
       },
       nav: MEMBER_NAV,
       season: EVERYDAY_SEASON,

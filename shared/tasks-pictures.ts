@@ -21,7 +21,7 @@
 /** Every key of the painted task set, in the kit's order; `any` is the fallback. */
 export const TASK_PICTURE_KEYS = [
   'bed', 'teeth', 'kitchen', 'dishes', 'bathroom', 'laundry', 'book', 'piano', 'plants', 'toys', 'shoes', 'broom',
-  'dogs', 'dressed', 'hair', 'school', 'table', 'fold', 'bath', 'wipe', 'trash', 'any',
+  'dogs', 'dressed', 'hair', 'school', 'homework', 'math', 'science', 'reading', 'spelling', 'history', 'art', 'table', 'fold', 'bath', 'wipe', 'trash', 'any',
 ] as const;
 export type TaskPictureKey = (typeof TASK_PICTURE_KEYS)[number];
 export const TASK_PICTURE_FALLBACK: TaskPictureKey = 'any';
@@ -40,7 +40,14 @@ export const TASK_PICTURES: readonly TaskPictureWords[] = [
   { key: 'laundry', words: /laundry|clothes|towels?|hamper/i, was: '🧺' },
   { key: 'bed', words: /\bbeds?\b|bedrooms?/i, was: '🛏️' },
   { key: 'piano', words: /piano|music|violin|guitar|instrument|\bsing/i, was: '🎹' },
-  { key: 'school', words: /school|homework|\bmath|spelling|lessons?|study|worksheet/i },
+  { key: 'math', words: /\bmath(s|ematics)?\b|arithmetic|addition|subtraction|multiplication|division|fractions?|numbers?/i },
+  { key: 'science', words: /\bscience\b|experiment|biology|nature study|lab work/i },
+  { key: 'spelling', words: /spelling|phonics|vocabulary|sight words?|word study/i },
+  { key: 'history', words: /history|social studies|geography|maps?|community/i },
+  { key: 'art', words: /\bart\b|drawing|painting|crafts?|coloring/i },
+  { key: 'reading', words: /reading|language arts|literacy|grammar|writing|handwriting/i },
+  { key: 'homework', words: /homework|worksheet/i },
+  { key: 'school', words: /school|lessons?|study/i },
   { key: 'book', words: /\bread|books?|library|bible|scripture/i, was: '📖' },
   { key: 'table', words: /table|dining/i },
   { key: 'dishes', words: /dish|plates?|wash up/i, was: '🍽️' },

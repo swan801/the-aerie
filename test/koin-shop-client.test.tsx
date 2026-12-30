@@ -1,3 +1,4 @@
+import { BrandingProvider } from '../client/src/branding-context.tsx';
 // Burrow Koin's shop and requests, what the wall and the parents' phone draw (run ISA
 // wall-kit F9, release G4: ISC-81, ISC-82, ISC-83, ISC-84, ISC-89,
 // ISC-122, ISC-126, ISC-140). Every name, item and price here is made up.
@@ -17,7 +18,15 @@ import { KoinTabs } from '../client/src/screens/TasksWall.tsx';
 import { isShopPicture, SHOP_PICTURE_FALLBACK, SHOP_PICTURES, shopPictureKey } from '../shared/koin-shop.ts';
 import { KIT, kitPicture, type KitPlace } from '../client/src/wall/kit/kit.ts';
 
-const render = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node);
+const render = (
+  node: Parameters<typeof renderToStaticMarkup>[0],
+  coinName = 'Koin'
+) => renderToStaticMarkup(
+  createElement(BrandingProvider, {
+    branding: { coinName },
+    children: node,
+  })
+);
 const noop = () => {};
 const EMOJI = /\p{Extended_Pictographic}/u;
 const AT = '2026-11-22T21:44:00.000Z';
@@ -265,4 +274,39 @@ test('the shop\'s styles: tokens only, no transition, text at least 20 px, a but
   const wall = readFileSync(join(import.meta.dir, '../client/src/wall/koin/koin-wall.css'), 'utf8');
   expect(wall).toMatch(/\.koin-ask\.btn \{[^}]*min-height: 64px/);
   expect(wall).toMatch(/\.koin-item-price \{[^}]*font-size: (3[2-9]|[4-9]\d)px/);
+});
+
+
+describe('Aerie configurable shop currency', () => {
+  for (const coinName of ['Cygnets', 'Test Coins']) {
+    test(`shop and refund use ${coinName}`, () => {
+      const html = render(createElement(KoinShopView, {
+        shop: SHOP,
+        page: 0,
+        line: '',
+        sheet: SHOP.answered[0]!,
+        asking: null,
+        canAsk: true,
+        onAsk: noop,
+        onPage: noop,
+        onSheet: noop,
+      }), coinName);
+
+      expect(html).toContain(`${coinName} to spend`);
+      expect(html).toContain(
+        `Your 20 ${coinName} came back to you.`
+      );
+    });
+
+    test(`insufficient funds uses ${coinName}`, () => {
+      expect(askWords(
+        { state: 'cannot_afford', more: 4 },
+        'A movie pick',
+        3,
+        coinName
+      )).toBe(
+        `A movie pick needs 4 more ${coinName}. Keep ticking your list.`
+      );
+    });
+  }
 });

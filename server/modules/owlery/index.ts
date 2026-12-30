@@ -5,6 +5,7 @@ import { audit } from '../../audit.ts';
 import { agentPerson } from '../../actor.ts';
 import type { Actor } from '../../auth.ts';
 import type { DB } from '../../db.ts';
+import { resolveDeliveryMessenger } from '../../messenger-preferences.ts';
 import { badRequest, notFound } from '../../lib/http.ts';
 import { rid } from '../../lib/ids.ts';
 import { getMedia } from '../../media.ts';
@@ -484,7 +485,7 @@ export function sendLetter(
   }
 
   const seconds =
-    flightSeconds === undefined ? 120 + Math.floor(Math.random() * 481) : flightSeconds;
+    flightSeconds === undefined ? 120 : flightSeconds;
   if (!Number.isInteger(seconds) || seconds < 120 || seconds > 600) {
     throw badRequest('an owl flight must take between two and ten minutes');
   }
@@ -1029,6 +1030,13 @@ function mailbox(db: DB, userId: string, at: Date) {
     owl_away: away,
     flying_to: flying,
     flights_in: flightsIn,
+    messenger_animal: resolveDeliveryMessenger(db, userId),
+    incoming_animal: flightsIn > 0
+      ? resolveDeliveryMessenger(db, userId)
+      : null,
+    outgoing_animal: away
+      ? resolveDeliveryMessenger(db, flyingPerson?.id ?? null)
+      : null,
     sealed,
     broadcasts,
     chest_count: chestCount,
@@ -1152,7 +1160,10 @@ function publicPanel(ctx: ViewCtx) {
     )
     .all(atIso)
     .filter((row) => guestVisible(ctx.db, row.id, null))
-    .map(({ id, to }) => ({ to: id ? nameFor(ctx.db, id, to, null) : to }));
+    .map(({ id, to }) => ({
+      to: id ? nameFor(ctx.db, id, to, null) : to,
+      animal: resolveDeliveryMessenger(ctx.db, id),
+    }));
   const since = new Date(ctx.today.getTime() - 7 * 86_400_000).toISOString();
   const broadcasts = ctx.db
     // guests: filtered by helper: guest identities are visible only to their own viewer

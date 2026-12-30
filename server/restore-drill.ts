@@ -1,3 +1,4 @@
+import { isPostBird } from '../branding.ts';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { openDb, defaultDbPath, type DB, type Migration } from './db.ts';
@@ -153,6 +154,20 @@ function parsePeople(md: string, normalization: TextNormalization) {
     // Phase 48: absent in every export before it, so absent means the default.
     const pronoun = identityField('pronoun') ?? 'her';
     if (pronoun !== 'her' && pronoun !== 'him') throw new Error(`people.md: invalid pronoun for ${s.heading}`);
+    // Only the explicit metadata marker grants access. Legacy prose never does.
+    const homeworkManager = hasIdentityFields && /^<!-- homework_manager: 1 -->$/m.test(s.body);
+    const messengerAnimal = hasIdentityFields
+      ? s.body.match(
+          /^<!-- messenger_animal: (.*) -->$/m
+        )?.[1] ?? null
+      : null;
+
+    if (messengerAnimal !== null && !isPostBird(messengerAnimal)) {
+      throw new Error(
+        `people.md: invalid messenger animal for ${s.heading}`
+      );
+    }
+
     const encodedCalled = identityField('called');
     const called: unknown = encodedCalled === null ? null : JSON.parse(encodedCalled);
     if (called !== null && (typeof called !== 'string' || !called.trim())) throw new Error(`people.md: invalid called word for ${s.heading}`);
@@ -166,6 +181,8 @@ function parsePeople(md: string, normalization: TextNormalization) {
       auth_kind: authKind,
       pronoun: pronoun as 'her' | 'him',
       called: called as string | null,
+      messenger_animal: messengerAnimal,
+      homework_manager: Number(homeworkManager),
       birthday: birthday === '—' ? null : birthday,
       disabled_at: field('disabled'),
       grants:
@@ -356,6 +373,7 @@ const hasTable = (db: DB, table: string) =>
 const CALENDAR_WALL_CARRIED: Record<string, readonly string[]> = {
   calendar_wall_events: ['google_id', 'added_by', 'via', 'state'],
   calendar_wall_setting: ['id', 'allow_adds'],
+  calendar_local_events: ['id', 'title', 'all_day', 'start_at', 'end_at', 'start_date', 'end_date', 'created_by', 'created_at', 'event_type', 'audience_id', 'shared'],
 };
 
 /** Columns that hold a person's id, compared by her name, since a restore gives everyone a new id. */
@@ -415,7 +433,7 @@ const CARRIED_COLUMNS: Record<string, readonly string[]> = {
   tasks_koin_people: ['user_id','earns','set_by','set_at'],
   tasks_koin_items: ['id','name','picture','price','archived_at','created_at','updated_at'],
   ...GUIDED_COLUMNS,
-  users: ['name', 'role', 'auth_kind', 'glyph', 'birthday', 'blurb', 'username', 'disabled_at', 'pronoun', 'called'],
+  users: ['name', 'role', 'auth_kind', 'glyph', 'birthday', 'blurb', 'username', 'disabled_at', 'pronoun', 'called', 'messenger_animal', 'homework_manager'],
   decks: ['slug', 'name', 'description', 'learn_in_order'],
   notes: ['kind', 'reference', 'text', 'prompt', 'masks', 'tags', 'media', 'extras'],
   reviews: ['rating', 'state_before', 'due_before', 'due_after', 'reviewed_at', 'duration_ms', 'undone_at', 'level_before', 'guided_recall'],
@@ -946,8 +964,8 @@ export function restore(exportDir: string, targetDbPath: string, mediaDir?: stri
   const people = parsePeople(peopleMd, normalization);
   people.forEach((p, i) => {
     db.query(
-      `INSERT INTO users (id, slug, username, name, role, auth_kind, secret_hash, glyph, birthday, blurb, sort, created_at, disabled_at, pronoun, called)
-       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+      `INSERT INTO users (id, slug, username, name, role, auth_kind, secret_hash, glyph, birthday, blurb, sort, created_at, disabled_at, pronoun, called, homework_manager)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
     ).run(
       did('user', slugify(p.name)),
       slugify(p.name),
@@ -963,7 +981,17 @@ export function restore(exportDir: string, targetDbPath: string, mediaDir?: stri
       p.disabled_at,
       p.pronoun,
       p.called,
+      p.homework_manager,
     );
+
+    if (p.messenger_animal !== null) {
+      db.query(
+        'UPDATE users SET messenger_animal = ? WHERE id = ?'
+      ).run(
+        p.messenger_animal,
+        did('user', slugify(p.name)),
+      );
+    }
   });
   // An export from before Phase 48 has no person-words marker, so its people
   // never had the chance to carry a pronoun or a called word.

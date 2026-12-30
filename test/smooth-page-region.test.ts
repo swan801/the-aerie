@@ -239,9 +239,14 @@ describe('App wiring (§1.8)', () => {
     expect(app).toContain('useEffect(() => install({ go }), []);');
     // The new states come after every existing useState, in the base's order (test/cycle-client.test.ts mocks
     // useState by order): the base's eleven exactly, then the shell's screenGen, then the merge's signOutFailed.
-    const inApp = app.slice(app.indexOf('export function App()'));
+    // Inspect App only, excluding independent wall components.
+    const appStart = app.indexOf('export function App()');
+    const appEnd = app.indexOf('export function SideLink(', appStart);
+    expect(appStart).toBeGreaterThanOrEqual(0);
+    expect(appEnd).toBeGreaterThan(appStart);
+    const inApp = app.slice(appStart, appEnd);
     const order = [...inApp.matchAll(/const \[(\w+)(?:, \w+)?\] = useState[<(]/g)].map((m) => m[1]);
-    expect(order).toEqual(['path', 'me', 'nav', 'branding', 'impersonating', 'perch', 'perchOpen', 'moreOpen',
+    expect(order).toEqual(['path', 'me', 'nav', 'branding', 'impersonating', 'perchResult', 'perchOpen', 'moreOpen',
       'season', 'seasonHeard', 'sessionReader', 'screenGen', 'signOutFailed']);
     expect([...inApp.matchAll(/useState[<(]/g)].length).toBe(order.length);
     // The session apply names the person before setMe. Sign-out (merge, ISA S9): a successful one in an open document

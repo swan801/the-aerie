@@ -262,3 +262,21 @@ describe('the phone gate itself', () => {
     expect(gate({ kind: 'user', user: sam, scopes: [] })).toThrow('grown-ups');
   });
 });
+
+test('delegated homework access cannot clear a reward on an existing task', async () => {
+  const h = koinHouse();
+  const id = await koinTask(h);
+  const before = worth(h, id);
+  expect(before).toBeGreaterThan(0);
+  const member = userId('Nora');
+  h.db.query('UPDATE users SET homework_manager = 1 WHERE id = ?').run(member);
+  const cookie = session(h, member);
+  const free = await h.task({ name: 'Homework fixture', who: [member] });
+  const edit = (task: string, body: unknown) =>
+    send(h, `/api/m/tasks/tasks/${task}`, 'PATCH', { cookie }, body);
+  expect((await edit(free, { name: 'Updated homework' })).status).toBe(200);
+  for (const value of [null, 0]) {
+    expect((await edit(id, { worth: value })).status).toBe(403);
+    expect(worth(h, id)).toBe(before);
+  }
+});

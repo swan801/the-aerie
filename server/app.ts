@@ -1,3 +1,9 @@
+import {
+  requireMessengerOwner,
+  readMessengerPreference,
+  resolveDeliveryMessenger,
+  saveMessengerPreference,
+} from './messenger-preferences.ts';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { ankiMark } from './modules/scriptorium/anki-state.ts';
 import { studySwitched } from './modules/scriptorium/study/state.ts';
@@ -339,10 +345,10 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
 
   if (path === '/api/session' && req.method === 'GET') {
     if (actor.kind !== 'user') return json({ user: null });
-    const { id, name, glyph, role, slug } = actor.user;
+    const { id, name, glyph, role, slug, homework_manager } = actor.user;
     return json({
       user: {
-        id, name, glyph, role, slug,
+        id, name, glyph, role, slug, homework_manager: Boolean(homework_manager),
         ...(studySwitched(db)
           ? (role === 'guest' ? {} : { remembrall: 'decks' as const })
           : ankiMark(db, id) === 'off' ? {} : { anki: ankiMark(db, id) }),
@@ -356,6 +362,20 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
       branding: readBranding(),
       ...(impersonating ? { impersonating } : {}),
     });
+  }
+
+  if (
+    path === '/api/me/messenger' &&
+    (req.method === 'GET' || req.method === 'PUT')
+  ) {
+    requireMessengerOwner(actor);
+
+    if (req.method === 'GET') {
+      return json(readMessengerPreference(db, actor.user.id));
+    }
+
+    const input = await body<unknown>();
+    return json(saveMessengerPreference(db, actor, input));
   }
 
   if (path === '/api/me/activity' && req.method === 'GET') {
@@ -507,7 +527,10 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
         // any person's screen — and no signed-in person, Keeper included, can
         // read another's here, so the agent lane gets no broader reach either.
         : agentPerson(db, actor, url.searchParams.get('user'));
-    return json(perchFor(db, userId));
+    return json({
+      ...perchFor(db, userId),
+      messenger_animal: resolveDeliveryMessenger(db, userId),
+    });
   }
 
   if (path === '/api/perch/seen' && req.method === 'POST') {

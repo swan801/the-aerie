@@ -6,7 +6,7 @@ import { MobileNavigation } from '../client/src/App.tsx';
 import type { NavItem } from '../client/src/api.ts';
 import { navigation } from '../server/modules/index.ts';
 
-// tracked issue: a girl who opens /tasks/family (parents only) is shown Today, but the bottom bar
+// tracked issue: a member without homework access who opens /tasks/family is shown Today, but the bottom bar
 // read the requested path and underlined More, the sheet door that owns /tasks. The App now
 // resolves every unmatched or not-permitted URL through ONE seam: the route chain yields null,
 // one effect rewrites the address to "/" and the path state with it, and Today renders from
@@ -33,6 +33,8 @@ test('App resolves a URL nobody may open through one seam that lands on "/"', ()
   expect(source).toContain("const screen = routed ?? (\n    <HomeDoor path={path} land={() => { window.history.replaceState({}, '', '/'); setPath('/'); }}>");
   const door = source.slice(source.indexOf('export function HomeDoor('));
   expect(door.slice(0, door.indexOf('return <>{children}</>;'))).toContain("if (path !== '/') landRef.current();");
-  // The parents-only Tasks door is still gated in the chain itself.
-  expect(source).toContain("path === '/tasks/family' && me.role === 'admin'");
+  // Both task management screens require admin or delegated homework access.
+  for (const path of ['/tasks/family', '/tasks/keeper']) {
+    expect(source).toContain(`path === '${path}' && (me.role === 'admin' || me.homework_manager) ? (`);
+  }
 });

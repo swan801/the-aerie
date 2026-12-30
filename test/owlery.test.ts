@@ -1,3 +1,5 @@
+import { readBranding } from '../server/seed.ts';
+import { resolveDeliveryMessenger } from '../server/messenger-preferences.ts';
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -458,6 +460,178 @@ describe('owlery flight physics and validation', () => {
   });
 });
 
+describe('Aerie personalized delivery', () => {
+  const animals = [
+    'swan', 'owl', 'eagle', 'raven', 'dove',
+    'fox', 'rabbit', 'dragon', 'frog', 'axolotl',
+  ] as const;
+
+  test('delivery follows the recipient preference for all ten animals', async () => {
+    const { app, cookies } = household();
+    const sender = userId('Maya');
+    const recipient = userId('Leo');
+
+    claimOwl(app.db, sender, 1, 'Athena');
+
+    app.db.query(
+      'UPDATE users SET messenger_animal = ? WHERE id = ?'
+    ).run('eagle', sender);
+
+    const letterId = sendLetter(
+      app.db,
+      sender,
+      {
+        audience: recipient,
+        body_text: 'PRIVATE-PERSONALIZED-LETTER',
+      },
+      new Date(),
+      600,
+    );
+
+    for (const animal of animals) {
+      app.db.query(
+        'UPDATE users SET messenger_animal = ? WHERE id = ?'
+      ).run(animal, recipient);
+
+      const incomingResponse = await call(app, '/mailbox', {
+        cookie: cookies.Leo,
+      });
+
+      expect(incomingResponse.status).toBe(200);
+      const incoming = await incomingResponse.json();
+
+      expect(incoming.messenger_animal).toBe(animal);
+      expect(incoming.incoming_animal).toBe(animal);
+      expect(incoming.outgoing_animal).toBeNull();
+      expect(incoming.flights_in).toBe(1);
+      expect(incoming.sealed).toEqual([]);
+
+      const anonymous = JSON.stringify(incoming);
+
+      expect(anonymous).not.toContain(letterId);
+      expect(anonymous).not.toContain(sender);
+      expect(anonymous).not.toContain(
+        'PRIVATE-PERSONALIZED-LETTER'
+      );
+
+      const outgoingResponse = await call(app, '/mailbox', {
+        cookie: cookies.Maya,
+      });
+
+      expect(outgoingResponse.status).toBe(200);
+      const outgoing = await outgoingResponse.json();
+
+      expect(outgoing.messenger_animal).toBe('eagle');
+      expect(outgoing.outgoing_animal).toBe(animal);
+      expect(outgoing.incoming_animal).toBeNull();
+    }
+
+    app.db.query(
+      'UPDATE users SET messenger_animal = NULL WHERE id = ?'
+    ).run(recipient);
+
+    const inherited = await (
+      await call(app, '/mailbox', { cookie: cookies.Leo })
+    ).json();
+
+    expect(inherited.messenger_animal).toBe(
+      readBranding().postBird
+    );
+
+    expect(inherited.incoming_animal).toBe(
+      readBranding().postBird
+    );
+
+    app.db.query(
+      'UPDATE owlery_letters SET deliver_at = ? WHERE id = ?'
+    ).run(
+      new Date(Date.now() - 1000).toISOString(),
+      letterId,
+    );
+
+    const landed = await (
+      await call(app, '/mailbox', { cookie: cookies.Leo })
+    ).json();
+
+    expect(landed.incoming_animal).toBeNull();
+    expect(landed.flights_in).toBe(0);
+    expect(landed.sealed).toHaveLength(1);
+
+    const returned = await (
+      await call(app, '/mailbox', { cookie: cookies.Maya })
+    ).json();
+
+    expect(returned.outgoing_animal).toBeNull();
+    expect(returned.owl_away).toBe(false);
+  });
+
+  test('broadcasts use the household default messenger', async () => {
+    const { app, cookies } = household();
+    const sender = userId('Maya');
+
+    claimOwl(app.db, sender, 1, 'Athena');
+
+    app.db.query(
+      'UPDATE users SET messenger_animal = ? WHERE id = ?'
+    ).run('dragon', sender);
+
+    sendLetter(
+      app.db,
+      sender,
+      { audience: 'everyone', body_text: 'Family announcement' },
+      new Date(),
+      600,
+    );
+
+    const mailbox = await (
+      await call(app, '/mailbox', { cookie: cookies.Maya })
+    ).json();
+
+    expect(mailbox.messenger_animal).toBe('dragon');
+    expect(mailbox.outgoing_animal).toBe(
+      readBranding().postBird
+    );
+  });
+
+  test('resolver protects guest and unavailable preferences', () => {
+    const db = freshDb();
+    seedUsers(db);
+
+    const recipient = userId('Leo');
+    const fallback = readBranding().postBird;
+
+    db.query(
+      'UPDATE users SET messenger_animal = ? WHERE id = ?'
+    ).run('axolotl', recipient);
+
+    expect(resolveDeliveryMessenger(db, recipient))
+      .toBe('axolotl');
+
+    db.query(
+      'UPDATE users SET role = ? WHERE id = ?'
+    ).run('guest', recipient);
+
+    expect(resolveDeliveryMessenger(db, recipient))
+      .toBe(fallback);
+
+    db.query(
+      'UPDATE users SET role = ?, disabled_at = ? WHERE id = ?'
+    ).run('member', new Date().toISOString(), recipient);
+
+    expect(resolveDeliveryMessenger(db, recipient))
+      .toBe(fallback);
+
+    expect(resolveDeliveryMessenger(db, 'missing-user'))
+      .toBe(fallback);
+
+    expect(resolveDeliveryMessenger(db, 'everyone'))
+      .toBe(fallback);
+
+    expect(resolveDeliveryMessenger(db, null))
+      .toBe(fallback);
+  });
+});
+
 describe('owlery mailbox and privacy gate', () => {
   test('recipient sees only an anonymous flight before landing, then one sealed letter', async () => {
     const { app, cookies } = household();
@@ -856,6 +1030,106 @@ describe('owlery mailbox and privacy gate', () => {
 });
 
 describe('owlery public panel, widget, and audits', () => {
+
+  test('wall follows personalized delivery preferences', async () => {
+    const { app } = household();
+
+    const sender = userId('Maya');
+    const recipient = userId('Leo');
+    const broadcaster = userId('Nora');
+    const fallback = readBranding().postBird;
+
+    claimOwl(app.db, sender, 1, 'Athena');
+    claimOwl(app.db, broadcaster, 2, 'Tansy');
+
+    app.db.query(
+      'UPDATE users SET messenger_animal = ? WHERE id = ?'
+    ).run('eagle', sender);
+
+    const letterId = sendLetter(
+      app.db,
+      sender,
+      {
+        audience: recipient,
+        body_text: 'PRIVATE-WALL-DELIVERY-TEST',
+      },
+      new Date(),
+      600,
+    );
+
+    sendLetter(
+      app.db,
+      broadcaster,
+      {
+        audience: 'everyone',
+        body_text: 'PENDING-BROADCAST-TEST',
+      },
+      new Date(),
+      600,
+    );
+
+    const animals = [
+      'swan', 'owl', 'eagle', 'raven', 'dove',
+      'fox', 'rabbit', 'dragon', 'frog', 'axolotl',
+      null,
+    ] as const;
+
+    for (const animal of animals) {
+      app.db.query(
+        'UPDATE users SET messenger_animal = ? WHERE id = ?'
+      ).run(animal, recipient);
+
+      const response = await app.fetch(req('/api/panel'));
+      expect(response.status).toBe(200);
+
+      const block = (await response.json()).blocks.owlery;
+
+      expect(block.flights).toContainEqual({
+        to: 'Leo',
+        animal: animal ?? fallback,
+      });
+
+      expect(block.flights).toContainEqual({
+        to: 'Everyone',
+        animal: fallback,
+      });
+
+      expect(
+        block.flights.every(
+          (flight: Record<string, unknown>) =>
+            Object.keys(flight).sort().join(',') === 'animal,to'
+        )
+      ).toBe(true);
+
+      const publicJson = JSON.stringify(block);
+
+      expect(publicJson).not.toContain(letterId);
+      expect(publicJson).not.toContain(sender);
+      expect(publicJson).not.toContain(
+        'PRIVATE-WALL-DELIVERY-TEST'
+      );
+      expect(publicJson).not.toContain(
+        'PENDING-BROADCAST-TEST'
+      );
+    }
+
+    // A guest's identity and messenger must stay off the wall.
+
+    app.db.query(
+      'UPDATE users SET role = ?, messenger_animal = ? WHERE id = ?'
+    ).run('guest', 'axolotl', recipient);
+
+    const hidden = (
+      await (await app.fetch(req('/api/panel'))).json()
+    ).blocks.owlery;
+
+    expect(hidden.flights).toEqual([
+      { to: 'Everyone', animal: fallback },
+    ]);
+
+    expect(JSON.stringify(hidden)).not.toContain('Leo');
+  });
+
   test('panel publishes a real broadcast and anonymous flight destinations, never personal content', async () => {
     const { app } = household();
     const privateSender = userId('Maya');
@@ -894,12 +1168,15 @@ describe('owlery public panel, widget, and audits', () => {
     const res = await app.fetch(req('/api/panel'));
     expect(res.status).toBe(200);
     const block = (await res.json()).blocks.owlery as {
-      flights: { to: string }[];
+      flights: { to: string; animal: string }[];
       broadcasts: Record<string, unknown>[];
     };
     expect(block.flights.length).toBeGreaterThan(0);
-    expect(block.flights).toContainEqual({ to: 'Leo' });
-    expect(block.flights.every((flight) => Object.keys(flight).join(',') === 'to')).toBe(true);
+    expect(block.flights).toContainEqual({
+      to: 'Leo',
+      animal: readBranding().postBird,
+    });
+    expect(block.flights.every((flight) => Object.keys(flight).sort().join(',') === 'animal,to')).toBe(true);
     expect(block.broadcasts).toHaveLength(1);
     expect(block.broadcasts[0]).toEqual({
       sender: 'Nora',
@@ -1569,7 +1846,7 @@ describe('owlery client surface contract', () => {
       'Ready to fly.',
       'Away',
       '— flying your letter to',
-      'An owl is winging its way to you…',
+      '{messengerWords(incomingAnimal)} is on its way to you…',
       "You'll know whose when it lands.",
       'Sealed letters',
       'Break the seal',
@@ -1600,8 +1877,23 @@ describe('owlery client surface contract', () => {
       'M17 35 q-2 -21 15 -23',
       'M21 29 q3.5 3.5 7 0',
     ]) {
-      expect(source).toContain(copiedPath);
+      expect(client('OwlArtwork.tsx')).toContain(copiedPath);
     }
+    expect(source).toContain(
+      '<MessengerArtwork animal={personalAnimal} portrait={option} />',
+    );
+    expect(source).toContain(
+      '<MessengerArtwork animal={personalAnimal} portrait={mailbox.owl.portrait} />',
+    );
+    expect(source).toContain(
+      '<MessengerArtwork animal={incomingAnimal} delivery className="ow-fly" />',
+    );
+    expect(source).toContain(
+      '<MessengerArtwork animal={outgoingAnimal} delivery className="ow-fly" />',
+    );
+    expect(source).toContain('mailbox?.messenger_animal');
+    expect(source).toContain('mailbox?.incoming_animal');
+    expect(source).toContain('mailbox?.outgoing_animal');
     expect(source).not.toContain('<use ');
     expect(source).toContain('disabled={mailbox.owl_away}');
     expect(source).toContain("setView('mailbox')");
@@ -1687,7 +1979,7 @@ describe('owlery client surface contract', () => {
       'Mommy and Daddy can read the post.',
       'That is the house rule, said out loud — the owls keep everything else to themselves.',
       'Give it to',
-      'takes somewhere between two and ten minutes. She has her ways.',
+      'Your messenger will deliver your letter in two minutes.',
     ]) {
       expect(source).toContain(copy);
     }
@@ -1908,16 +2200,31 @@ describe('owlery client surface contract', () => {
 
     expect(panel).toContain('<WallPost key="post" post={blocks.owlery} postName={panel.branding?.postName} postBird={panel.branding?.postBird} />,');
     expect(panel).toContain('The post');
-    expect(panel).toContain("{postBird === 'swan' ? 'A swan' : 'An owl'} is on its way to {flight.to}…");
+    expect(panel).toContain('{messengerWords(flight.animal ?? postBird)} is on its way to {flight.to}…');
+    expect(panel).toContain(
+      '<MessengerArtwork animal={flight.animal ?? postBird} delivery className="ow-fly" />',
+    );
     expect(panel).toContain('post.broadcasts.map');
     expect(panel).toContain('<LayeredLetter');
-    expect(panel).toContain('Sealed letters stay sealed. The wall only ever knows that an owl flew.');
+    expect(panel).toContain('Sealed letters stay sealed. The wall only knows that a messenger is on its way.');
     // Its approved position: one tap from the home board, behind THE DAY; since 2026-11-22 the home board also
     // carries the family's note from this block (run ISA wall-kit F6, mockup beats-1-home).
     expect(contract).toContain("owlery: ['home', 'day'],");
     expect(panel.indexOf('className="ow-panel-post"')).toBeGreaterThan(-1);
     expect(panel).not.toContain('/api/media/');
     expect(panel).not.toContain('<audio');
+    expect(client('screens/Owlery.tsx')).toContain(
+      "const recipientSelected = audience.trim().length > 0;"
+    );
+    expect(client('screens/Owlery.tsx')).toContain(
+      "Choose who should receive your letter."
+    );
+    expect(client('screens/Owlery.tsx')).toContain(
+      "{recipientSelected ? ("
+    );
+    expect(client('screens/Owlery.tsx')).toContain(
+      "Your messenger will deliver your letter in two minutes."
+    );
   });
 
   test('the remaining Owlery CSS covers the envelope, chest, and panel with the right ink scales', () => {

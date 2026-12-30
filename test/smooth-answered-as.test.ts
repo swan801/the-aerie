@@ -22,6 +22,7 @@ const dirs: string[] = [];
 
 beforeAll(() => {
   for (const [key] of savedEnv) delete process.env[key];
+  process.env.BURROW_FAMILY_CONFIG = import.meta.dir + '/../data/family.json';
   process.env.BURROW_TZ = 'America/Chicago';
   globalThis.fetch = ((input: unknown) => Promise.reject(new Error(`no network in this test: ${String(input)}`))) as unknown as typeof fetch;
 });

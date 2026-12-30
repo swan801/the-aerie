@@ -1,3 +1,7 @@
+import { MyMessenger } from './MyMessenger.tsx';
+import { MessengerArtwork } from '../MessengerArtwork.tsx';
+import { messengerLabel } from '../../../branding.ts';
+import type { MessengerPreference } from '../api.ts';
 import { useEffect, useRef, useState } from 'react';
 import {
   api,
@@ -56,16 +60,34 @@ export function canSeeProfileActivity(
   return viewer.id === personId || viewer.role === 'admin';
 }
 
+export function canEditMyMessenger(
+  viewer: Pick<Person, 'id' | 'role'>,
+  personId: string,
+  seenAs = false,
+): boolean {
+  return (
+    viewer.id === personId &&
+    viewer.role !== 'guest' &&
+    !seenAs
+  );
+}
+
 export function Profile({
   me,
   slug,
   go,
+  self = false,
+  seenAs = false,
 }: {
   me: Person;
   slug: string;
+  self?: boolean;
   go: (path: string) => void;
+  seenAs?: boolean;
 }) {
   const [data, setData] = useState<ProfileData | null>(null);
+  const [messenger, setMessenger] =
+    useState<MessengerPreference | null>(null);
   const [missing, setMissing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -73,12 +95,15 @@ export function Profile({
   useEffect(() => {
     let current = true;
     setData(null);
+    setMessenger(null);
     setMissing(false);
     setNotice(null);
 
     api.people()
       .then(async (people) => {
-        const person = people.find((candidate) => candidate.slug === slug);
+        const person = people.find((candidate) =>
+          self ? candidate.id === me.id : candidate.slug === slug
+        );
         if (!person) {
           if (current) setMissing(true);
           return;
@@ -120,7 +145,7 @@ export function Profile({
     return () => {
       current = false;
     };
-  }, [me.id, me.role, slug]);
+  }, [me.id, me.role, slug, self]);
 
   useEffect(() => {
     if (data || missing) headingRef.current?.focus();
@@ -150,6 +175,11 @@ export function Profile({
   }
 
   const { person, people, progress, owl, letters, activity } = data;
+  const ownProfile = person.id === me.id;
+  const personalMessenger =
+    canEditMyMessenger(me, person.id, seenAs)
+      ? messenger
+      : null;
 
   return (
     <main className="touch fc-profile" aria-label={`${person.name}'s family card`}>
@@ -164,13 +194,40 @@ export function Profile({
       <div className="fc-profile-stack">
         <section className="card fc-profile-card" aria-labelledby="fc-facts">
           <div className="fc-profile-glyph" aria-hidden="true">{person.glyph}</div>
-          <h2 id="fc-facts">Their facts</h2>
+          <h2 id="fc-facts">
+            {ownProfile ? 'My facts' : 'Their facts'}
+          </h2>
           <dl className="fc-facts">
             <div><dt>Birthday</dt><dd>{formatBirthday(person.birthday)}</dd></div>
             <div><dt>Joined</dt><dd>{formatJoined(person.created_at)}</dd></div>
           </dl>
-          {owl ? <p className="fc-owl-line">Their owl is {owl.name}</p> : null}
+          {personalMessenger ? (
+            <div className="fc-owl-line">
+              <div className="aerie-messenger-preview-art">
+                <MessengerArtwork
+                  animal={personalMessenger.effective}
+                  portrait={owl?.portrait ?? 1}
+                />
+              </div>
+              {owl ? <p>{owl.name}</p> : null}
+              <p>
+                My messenger: {messengerLabel(personalMessenger.effective)}
+              </p>
+            </div>
+          ) : owl ? (
+            <p className="fc-owl-line">
+              {ownProfile ? 'My messenger is' : 'Their messenger is'} {owl.name}
+            </p>
+          ) : null}
         </section>
+
+        {canEditMyMessenger(me, person.id, seenAs) ? (
+          <MyMessenger
+            key={me.id}
+            portrait={owl?.portrait ?? 1}
+            onPreference={setMessenger}
+          />
+        ) : null}
 
         <section className="card fc-profile-card" aria-labelledby="fc-memory">
           <h2 id="fc-memory">Memorisation</h2>

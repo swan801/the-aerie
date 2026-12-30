@@ -1,3 +1,4 @@
+import { isPostBird } from '../branding.ts';
 import {
   existsSync,
   lstatSync,
@@ -34,6 +35,13 @@ export function collectExport(db: DB, mods = MODULES, priorDir?: string): Export
   const files: ExportFile[] = [];
   const text = new TextNormalization();
 
+  // guests: export/restore/migration: preserve per-account preferences in the backup
+  const messengerPreferences = new Map(
+    db.query<{ id: string; messenger_animal: string | null }, []>(
+      'SELECT id, messenger_animal FROM users'
+    ).all().map(row => [row.id, row.messenger_animal]),
+  );
+
   const people = listUsers(db)
     .map(
       (u) =>
@@ -48,6 +56,10 @@ export function collectExport(db: DB, mods = MODULES, priorDir?: string): Export
         // above is always the real name; the called word never replaces it.
         (u.pronoun === 'him' ? `<!-- pronoun: him -->\n` : '') +
         (u.called !== null ? `<!-- called: ${commentJson(u.called)} -->\n` : '') +
+        (u.homework_manager === 1 ? '<!-- homework_manager: 1 -->\n' : '') +
+        (isPostBird(messengerPreferences.get(u.id))
+          ? `<!-- messenger_animal: ${messengerPreferences.get(u.id)} -->\n`
+          : '') +
         (u.role === 'guest'
           ? `- standing: guest\n- access: ${familyGrants(listGrants(db, u.id)).join(', ') || '—'}\n`
           : '') +

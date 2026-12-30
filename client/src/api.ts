@@ -6,7 +6,7 @@
 
 import { musicFailure, MusicRequestError } from './music-errors.ts';
 import { ANSWERED_AS_HEADER } from '../../shared/answered-as.ts';
-import type { HouseBranding } from '../../branding.ts';
+import type { HouseBranding, PostBird } from '../../branding.ts';
 export type { HouseBranding } from '../../branding.ts';
 import {
   admit, arrived, captured, capturing, carriesOwnCredential, documentRetired, identityEpoch, refused, sending, sessionWriteEnded,
@@ -45,12 +45,19 @@ import type { Answer as GuidedAnswer } from '../../server/modules/scriptorium/gu
 import type { DinnerResult } from '../../server/modules/map/dinner.ts';
 export type { GuidedView, TaskView as GuidedTask } from '../../server/modules/scriptorium/guided/store.ts';
 export type { Answer as GuidedAnswer } from '../../server/modules/scriptorium/guided/rules.ts';
+export type MessengerPreference = {
+  preference: PostBird | null;
+  householdDefault: PostBird;
+  effective: PostBird;
+};
+
 export type Person = {
   id: string;
   name: string;
   username: string;
   glyph: string;
   role: 'admin' | 'member' | 'guest';
+  homework_manager?: boolean;
   auth_kind: 'password' | 'pin';
   anki?: 'switching' | 'on';
   /** Present once the Remembrall has switched to the new decks (P10b); `anki` is then never sent. */
@@ -565,6 +572,9 @@ export type Mailbox = {
   owl_away: boolean;
   flying_to: string | null;
   flights_in: number;
+  messenger_animal?: PostBird;
+  incoming_animal?: PostBird | null;
+  outgoing_animal?: PostBird | null;
   sealed: (Letter & { landed: string })[];
   broadcasts: Letter[];
   chest_count: number;
@@ -1074,6 +1084,18 @@ export type GroceryWidget = { needs: number };
 // lanes build against exactly these shapes; change them here first, never in a lane. ──
 export type CalendarFeedId = 'family' | 'work';
 export type CalendarFeedState = 'not_connected' | 'connected' | 'disconnected' | 'paused';
+export type CalendarEventType = 'family' | 'homework' | 'school' | 'appointment' | 'doctor' | 'birthday' | 'other';
+export type CalendarLocalEventInput = {
+  title: string;
+  event_type: CalendarEventType | '';
+  audience_id?: string | null;
+  shared: boolean;
+  all_day: boolean;
+  start_date?: string;
+  start?: string;
+  end?: string;
+};
+export type CalendarLocalEvent = CalendarLocalEventInput & { id: string; audience_id: string | null; shared: boolean };
 export type CalendarFeed = {
   id: CalendarFeedId;
   /** 'Family' for the family feed; the bound person's label for work, e.g. 'Dad · work'. */
@@ -1093,6 +1115,10 @@ export type CalendarEvent = {
   id: string;
   feed: CalendarFeedId;
   title: string;
+  event_type?: CalendarEventType;
+  audience?: { id: string; name: string } | null;
+  shared?: boolean;
+  local?: boolean;
   location: string | null;
   all_day: boolean;
   /** ISO instants for timed events; null for all-day. */
@@ -1893,13 +1919,15 @@ export type DevotionsPanelBlock = {
 
 export type Perch = {
   letters: number;
+  flights_in?: number;
+  messenger_animal?: PostBird;
   prayers: { count: number; fresh: boolean };
   copywork: { count: number; fresh: boolean };
   devotions: { count: number; fresh: boolean };
 };
 export type PerchChannel = 'prayer' | 'letters' | 'copywork' | 'devotions';
 export type OwleryPanelBlock = {
-  flights: { to: string }[];
+  flights: { to: string; animal?: PostBird }[];
   broadcasts: {
     sender: string;
     body_text: string | null;
@@ -3332,6 +3360,13 @@ export const api = {
       `/api/m/calendar/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
     ),
   calendarToday: () => call<CalendarDayView>('/api/m/calendar/today'),
+  addCalendarLocalEvent: (body: CalendarLocalEventInput) =>
+    call<{ id: string; ok: true }>('/api/m/calendar/local-events', { method: 'POST', body: JSON.stringify(body) }),
+  calendarLocalEvent: (id: string) => call<CalendarLocalEvent>(`/api/m/calendar/local-events/${id}`),
+  editCalendarLocalEvent: (id: string, body: CalendarLocalEventInput) =>
+    call<{ id: string; ok: true }>(`/api/m/calendar/local-events/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteCalendarLocalEvent: (id: string) =>
+    call<{ ok: true }>(`/api/m/calendar/local-events/${id}`, { method: 'DELETE' }),
   /** Keeper only. */
   calendarKeeper: () => call<CalendarState>('/api/m/calendar/keeper'),
   calendarGoogleStatus: () => call<{ available: boolean; connected: boolean }>('/api/m/calendar/google/status'),
@@ -3936,10 +3971,28 @@ export const api = {
     }),
 
   // ── keeper's desk ──
+  myMessenger: () =>
+    call<MessengerPreference>('/api/me/messenger'),
+
+  saveMyMessenger: (preference: PostBird | null) =>
+    call<MessengerPreference>('/api/me/messenger', {
+      method: 'PUT',
+      body: JSON.stringify({ preference }),
+    }),
+
   myActivity: () => call<ActivityPerson>('/api/me/activity'),
   adminActivityOverview: () => call<ActivityOverview>('/api/admin/stats/overview'),
   adminActivityLog: (page = 1, limit = 25) =>
     call<ActivityLogPage>(`/api/admin/stats/log?page=${page}&limit=${limit}`),
+  adminHouseholdSettings: () =>
+    call<HouseBranding>('/api/admin/household-settings'),
+
+  adminSaveHouseholdSettings: (settings: HouseBranding) =>
+    call<HouseBranding>('/api/admin/household-settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    }),
+
   adminPeople: () => call<AdminPerson[]>('/api/admin/people'),
   adminCreatePerson: (person: AdminPersonDraft & { auth_kind: 'password'; secret: string }) =>
     call<AdminPerson>('/api/admin/people', {

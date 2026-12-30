@@ -796,7 +796,7 @@ describe('impersonation client', () => {
 
     expect(html.length, 'banner render corpus is non-empty').toBeGreaterThan(0);
     expect(html).toContain('role="status"');
-    expect(html).toContain('You&#x27;re seeing the Burrow as');
+    expect(html).toContain('You&#x27;re seeing the household as');
     expect(html).toContain('<b>Nora</b>');
     expect(html).toContain('Back to yourself');
     expect(html).toMatch(/<button[^>]*type="button"/);
@@ -840,7 +840,7 @@ describe('impersonation client', () => {
       '<div className="shell">',
     ];
     expect(needles.length, 'layout needle corpus is non-empty').toBeGreaterThan(0);
-    const finalReturnAt = source.lastIndexOf('  return (\n    <div className="app">');
+    const finalReturnAt = source.lastIndexOf('  return (\n    <BrandingProvider branding={branding}>\n    <div className="app">');
     expect(finalReturnAt, 'final App layout return exists').toBeGreaterThanOrEqual(0);
     const finalLayout = source.slice(finalReturnAt);
     expect(finalLayout.length, 'final App layout corpus is non-empty').toBeGreaterThan(0);
@@ -851,7 +851,7 @@ describe('impersonation client', () => {
 
     expect(source).toContain("if (path === '/panel') return <Panel />;");
     // Before the Remembrall's switch the old review is still its own chromeless screen (no door opened).
-    expect(source).toContain("if (!door && path === '/review') return <Review onLeave={() => go('/')} />;");
+    expect(source).toContain("if (!door && path === '/review') return <BrandingProvider branding={branding}><Review onLeave={() => go('/')} /></BrandingProvider>;");
   });
 
   test('the person editor offers safe impersonation only for enabled non-admin people', () => {
@@ -871,7 +871,7 @@ describe('impersonation client', () => {
     );
     expect(enabledNonAdminButton.length, 'enabled non-admin button corpus is non-empty').toBeGreaterThan(0);
     expect(enabledNonAdminButton).toContain('onClick={() => void seeBurrowAs(editingPerson)}');
-    expect(enabledNonAdminButton).toContain('See the Burrow as {editingPerson.name}');
+    expect(enabledNonAdminButton).toContain('See the household as {editingPerson.name}');
     expect(enabledNonAdminButton).toContain('style={{ minHeight: 44 }}');
     expect(enabledNonAdminButton).toContain('disabled={pending}');
   });
@@ -921,7 +921,7 @@ describe('impersonation client', () => {
     const perchInset = Number(perch.match(/right:\s*(\d+)px/)?.[1]);
     const separationGap = 10;
     expect([perchWidth, perchInset, separationGap].every(Number.isFinite), 'reservation inputs are non-empty').toBe(true);
-    expect(perchWidth).toBe(70);
+    expect(perchWidth).toBe(44);
     expect(perchInset).toBe(16);
 
     const responsive = banner.match(

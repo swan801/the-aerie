@@ -1,3 +1,4 @@
+import { DEFAULT_BRANDING } from '../../../branding.ts';
 import { useEffect, useState } from 'react';
 import {
   api,
@@ -27,12 +28,12 @@ import { PensieveHomeRow } from './PensieveHome.tsx';
 import { ZoneHome } from './ZoneMode.tsx';
 import { footprint, kept, keptPage, recordFootprint } from '../kept.ts';
 
-type Props = { me: Person; go: (href: string) => void };
+type Props = { me: Person; go: (href: string) => void; houseName?: string };
 
 const NONE: ReadonlySet<string> = new Set();
 const NOT_SURE = 'Not sure right now';
 
-export function Home({ me, go }: Props) {
+export function Home({ me, go, houseName = DEFAULT_BRANDING.houseName }: Props) {
   const [widgets, setWidgets] = useState<HomeWidgets | null>(() => keptPage(() => api.home())?.value.widgets ?? null);
   const [people, setPeople] = useState<FamilyPerson[]>(() => kept(() => api.people()) ?? []);
   const [zoneCountdown, setZoneCountdown] = useState<'morning' | 'evening' | 'anytime' | null>(null);
@@ -67,7 +68,7 @@ export function Home({ me, go }: Props) {
   return (
     <div className={`home${young ? ' home-young' : ''}`} data-home-young={young ? 'true' : 'false'}>
       <div className="home-top touch-only">
-        <p className="home-wordmark">The <b>Burrow</b></p>
+        <p className="home-wordmark">{houseName.startsWith("The ") ? <>The <b>{houseName.slice(4)}</b></> : <b>{houseName}</b>}</p>
       </div>
 
       <header className="home-greet">

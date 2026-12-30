@@ -1,3 +1,4 @@
+import { useBranding } from '../branding-context.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type TaskItem, type TasksBoard, type TasksKoinBoard, type TasksToday, type ZoneControlResponse } from '../api.ts';
 import { createWallIdleLock, wallSessionTransport, TASK_PART_LABEL, taskDayLabel, taskKey, taskPartGroups, type TaskPerson, type TaskTransport } from '../tasks-client.ts';
@@ -68,7 +69,8 @@ export function shopCanGet(list:TasksToday|null):number|null{const count=(list a
 export type OpenListTab='list'|'shop'|'koin';
 const OPEN_LIST_TABS:[OpenListTab,string][]=[['list','My list'],['shop','The shop'],['koin','My Koin']];
 export function KoinTabs({tab,onTab}:{tab:OpenListTab;onTab:(tab:OpenListTab)=>void}) {
-  return <div className="koin-tabs" role="group" aria-label="My pages">{OPEN_LIST_TABS.map(([id,words])=><button type="button" key={id} className="btn tasks-ground-button" aria-pressed={tab===id} onClick={()=>onTab(id)}>{words}</button>)}</div>;
+  const { coinName } = useBranding();
+  return <div className="koin-tabs" role="group" aria-label="My pages">{OPEN_LIST_TABS.map(([id,words])=><button type="button" key={id} className="btn tasks-ground-button" aria-pressed={tab===id} onClick={()=>onTab(id)}>{id === 'koin' ? `My ${coinName}` : words}</button>)}</div>;
 }
 /** On the wall her open list never scrolls: whole rows a page, and a word button to the next page (ISC-2).
  *  A task whose open steps make it taller than her sheet is paged by its steps, its own row on every page of it. */

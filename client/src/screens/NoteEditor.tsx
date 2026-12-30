@@ -530,7 +530,7 @@ function ImageGenerator({
           checked={houseStyle}
           onChange={(event) => setHouseStyle(event.target.checked)}
         />
-        <span>Use the Burrow house style</span>
+        <span>Use the household style</span>
       </label>
 
       {phase === 'preview' && mediaId ? (

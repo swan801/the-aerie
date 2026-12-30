@@ -10,22 +10,23 @@ import { allMigrations } from '../server/modules/index.ts';
 import { claimOwl, openLetter, sendLetter } from '../server/modules/owlery/index.ts';
 import { markSeen, perchFor } from '../server/perch.ts';
 import { countOf, NOT_IN_THE_EXPORT } from '../server/restore-drill.ts';
-import { seedUsers, userId } from '../server/seed.ts';
+import { readFamilyConfig, seedUsers, userId } from '../server/seed.ts';
 import { GUIDED_TABLES } from './guided-records-fixture.ts';
 
 let tmp: string;
 const { createApp, openDb, closeDatabases } = databaseHandles();
 type App = ReturnType<typeof createApp>;
+const DEMO_FAMILY_CONFIG = readFamilyConfig(join(import.meta.dir, '../data/family.json'));
 
 function freshApp(): App {
   const app = createApp(join(tmp, `${rid('perch-app')}.sqlite`));
-  seedUsers(app.db);
+  seedUsers(app.db, DEMO_FAMILY_CONFIG);
   return app;
 }
 
 function freshDb(): DB {
   const db = openDb(join(tmp, `${rid('perch-db')}.sqlite`), allMigrations());
-  seedUsers(db);
+  seedUsers(db, DEMO_FAMILY_CONFIG);
   return db;
 }
 
@@ -228,6 +229,7 @@ describe('the Perch letter half and schema', () => {
 
     expect(perchFor(db, recipient, at)).toEqual({
       letters: 1,
+      flights_in: 0,
       prayers: { count: 0, fresh: false },
       copywork: { count: 0, fresh: false },
       devotions: { count: 0, fresh: false },
@@ -235,6 +237,7 @@ describe('the Perch letter half and schema', () => {
     openLetter(db, recipient, letter, at);
     expect(perchFor(db, recipient, at)).toEqual({
       letters: 0,
+      flights_in: 0,
       prayers: { count: 0, fresh: false },
       copywork: { count: 0, fresh: false },
       devotions: { count: 0, fresh: false },
@@ -274,6 +277,43 @@ describe('the Perch letter half and schema', () => {
     );
 
     expect(perchFor(db, recipient, at).letters).toBe(0);
+    expect(perchFor(db, recipient, at).flights_in).toBe(1);
+    expect(perchFor(db, sender, at).flights_in).toBe(0);
+    expect(perchFor(db, userId('Alex'), at).flights_in).toBe(0);
+  });
+
+  test('default delivery takes exactly two minutes', () => {
+    const db = freshDb();
+    const sentAt = new Date('2026-07-27T17:00:00.000Z');
+    const sender = userId('Maya');
+    const recipient = userId('Nora');
+
+    claimOwl(db, sender, 2, 'Sable');
+
+    const letter = sendLetter(
+      db,
+      sender,
+      { audience: recipient, body_text: 'Two minute test' },
+      sentAt,
+    );
+
+    const before = new Date(sentAt.getTime() + 119_999);
+    const arrival = new Date(sentAt.getTime() + 120_000);
+
+    expect(perchFor(db, recipient, sentAt).flights_in).toBe(1);
+    expect(perchFor(db, recipient, before).flights_in).toBe(1);
+    expect(perchFor(db, recipient, before).letters).toBe(0);
+
+    expect(perchFor(db, recipient, arrival).flights_in).toBe(0);
+    expect(perchFor(db, recipient, arrival).letters).toBe(1);
+
+    expect(perchFor(db, sender, arrival).letters).toBe(0);
+    expect(perchFor(db, userId('Alex'), arrival).letters).toBe(0);
+
+    openLetter(db, recipient, letter, arrival);
+
+    expect(perchFor(db, recipient, arrival).letters).toBe(0);
+    expect(perchFor(db, recipient, arrival).flights_in).toBe(0);
   });
 
   test('bell_seen stays explicitly transient while registered module tables remain counted', () => {
@@ -313,6 +353,7 @@ describe('the Perch letter half and schema', () => {
       'calendar_events',
       'calendar_feeds',
       'calendar_google_connection',
+      'calendar_local_events',
       'calendar_wall_events',
       'calendar_wall_setting',
       'calendar_wall_visibility',
@@ -422,14 +463,55 @@ describe('the Perch client contract', () => {
     expect(app).toContain('className="perch-touch touch-only"');
     expect(app.indexOf("if (path === '/panel')")).toBeLessThan(app.indexOf('<PerchBell'));
     expect(app.indexOf("if (path === '/review')")).toBeLessThan(app.indexOf('<PerchBell'));
-    expect(app).toContain('window.setInterval(refresh, 120_000)');
-    expect(app.match(/window\.setInterval/g)).toHaveLength(1);
+    expect(app).toContain('window.setInterval(refresh, 15_000)');
+    // Count notification polling independently of wall branding.
+    const perchStart = app.indexOf('    let mounted = true;');
+    const perchEnd = app.indexOf('}, [perchOwner, path]);', perchStart);
+    expect(perchStart).toBeGreaterThanOrEqual(0);
+    expect(perchEnd).toBeGreaterThan(perchStart);
+
+    const perchEffect = app.slice(perchStart, perchEnd);
+    expect(perchEffect.match(/window\.setInterval/g)).toHaveLength(1);
+    expect(perchEffect).toContain('window.setInterval(refresh, 15_000)');
+    expect(perchEffect).toContain('window.clearInterval(timer)');
+    expect(perchEffect).toContain(
+      'window.addEventListener(WRITE_EVENT, onWrite)'
+    );
+    expect(perchEffect).toContain(
+      'window.removeEventListener(WRITE_EVENT, onWrite)'
+    );
+    expect(perchEffect).toContain(
+      'window.addEventListener(\'focus\', refresh)'
+    );
+    expect(perchEffect).toContain(
+      'window.removeEventListener(\'focus\', refresh)'
+    );
+    expect(perchEffect).toContain(
+      "detail.path === '/api/me/messenger'"
+    );
+    expect(perchEffect).toContain(
+      'requestRevision === revision'
+    );
+    expect(perchEffect).toContain('isRefusal(error)');
+    expect(perchEffect).toContain('const letterOpened');
+    expect(perchEffect).toContain(
+      'if (preferenceChanged || letterOpened)'
+    );
+
+    expect(app).toContain(
+      'perchResult?.owner === perchOwner'
+    );
     expect(app).toContain("go('/owlery')");
     expect(app).toContain('const waiting = letters > 0;');
     expect(app).toContain('1 letter waits in ${postName}');
     expect(app).toContain('${letters} letters wait in ${postName}');
-    expect(app).toContain('<Swan className="perch-bird" />');
+    expect(app).toContain('<MessengerArtwork animal={data?.messenger_animal ?? postBird} className="perch-bird" />');
     expect(app).toContain('Nothing waits. All is well.');
+    expect(app).toContain('data?.flights_in ?? 0');
+    expect(app).toContain('messengerWords(animal)');
+    expect(app).toContain('!waiting && incoming === 0');
+    expect(app).toContain('Mail status is not available yet.');
+
 
     expect(api).toContain("call<Perch>('/api/perch')");
     expect(api).toContain("call<{ ok: true }>('/api/perch/seen'");

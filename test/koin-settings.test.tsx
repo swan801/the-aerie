@@ -1,3 +1,4 @@
+import { BrandingProvider } from '../client/src/branding-context.tsx';
 // Burrow Koin's parents' phone pages (run ISA wall-kit F9: ISC-76,
 // ISC-85, ISC-88, ISC-139; approved mockup beats-9-parents.html screens 3 and 4).
 // Every name of a task and every reason here is made up.
@@ -40,7 +41,14 @@ const FAMILY: KoinFamily = {
   },
 };
 const noop = () => {};
-const render = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node);
+const render = (
+  node: Parameters<typeof renderToStaticMarkup>[0]
+) => renderToStaticMarkup(
+  createElement(BrandingProvider, {
+    branding: { coinName: 'Koin' },
+    children: node,
+  })
+);
 
 describe('the words', () => {
   test('a balance, a debt said whole, what a task pays, and a step held to 0 to 500 (ISC-88)', () => {

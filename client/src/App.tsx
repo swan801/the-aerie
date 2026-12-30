@@ -1,8 +1,12 @@
+import { BrandingProvider } from './branding-context.tsx';
 import type { ReactNode } from 'react';
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
   api,
+  WRITE_EVENT,
+  isRefusal,
+  type WriteEventDetail,
   type HouseBranding,
   type NavItem,
   type Perch as PerchState,
@@ -44,10 +48,11 @@ import { TasksFamily } from './screens/TasksFamily.tsx';
 import { TasksWall } from './screens/TasksWall.tsx';
 import { Grocery } from './screens/Grocery.tsx';
 import { Calendar } from './screens/Calendar.tsx';
+import { CalendarEventEditor } from './screens/CalendarEventEditor.tsx';
 import { CalendarKeeper, canOpenCalendarKeeper } from './screens/CalendarKeeper.tsx';
 import { WallSettings } from './screens/wall-settings/WallSettings.tsx';
-import { DEFAULT_BRANDING } from '../../branding.ts';
-import { Swan } from './Swan.tsx';
+import { DEFAULT_BRANDING, messengerWords } from '../../branding.ts';
+import { MessengerArtwork } from './MessengerArtwork.tsx';
 import { wallSettingsPage } from './screens/wall-settings/sections.ts';
 import { Music } from './screens/Music.tsx';
 import { Pensieve } from './screens/Pensieve.tsx';
@@ -220,7 +225,7 @@ export function ImpersonationBanner({
 }) {
   return (
     <div className="impersonation-banner" role="status">
-      You're seeing the Burrow as <b>{as.name}</b> ·{' '}
+      You're seeing the household as <b>{as.name}</b> ·{' '}
       <button
         className="cta quiet"
         type="button"
@@ -253,7 +258,25 @@ export function App() {
   const [nav, setNav] = useState<NavItem[]>([]);
   const [branding, setBranding] = useState<HouseBranding | undefined>(undefined);
   const [impersonating, setImpersonating] = useState<SessionPayload['impersonating']>(undefined);
-  const [perch, setPerch] = useState<PerchState | null>(null);
+  const [perchResult, setPerch] = useState<{
+    owner: string;
+    data: PerchState;
+  } | null>(null);
+
+  const perchOwner = me
+    ? JSON.stringify([
+        me.id,
+        me.role,
+        impersonating?.real.id ?? null,
+        impersonating?.as.id ?? null,
+      ])
+    : null;
+
+  const perch =
+    perchOwner !== null &&
+    perchResult?.owner === perchOwner
+      ? perchResult.data
+      : null;
   const [perchOpen, setPerchOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [season, setSeason] = useState<SeasonPayload>(() => seasonFromDocument());
@@ -346,26 +369,73 @@ export function App() {
   }, [me, path]);
 
   useEffect(() => {
-    if (!me) {
+    if (!perchOwner) {
       setPerch(null);
       setPerchOpen(false);
       return;
     }
+
     let mounted = true;
+    let revision = 0;
+
     setPerchOpen(false);
+
     const refresh = () => {
+      const requestRevision = ++revision;
+
       api
         .perch()
-        .then((next) => { if (mounted) setPerch(next); })
-        .catch(() => undefined);
+        .then((next) => {
+          if (mounted && requestRevision === revision) {
+            setPerch({ owner: perchOwner, data: next });
+          }
+        })
+        .catch((error: unknown) => {
+          if (
+            mounted &&
+            requestRevision === revision &&
+            isRefusal(error)
+          ) {
+            setPerch(null);
+          }
+        });
     };
+
+    const onWrite = (event: Event) => {
+      const detail =
+        (event as CustomEvent<WriteEventDetail>).detail;
+
+      const preferenceChanged =
+        detail?.method === 'PUT' &&
+        (
+          detail.path === '/api/me/messenger' ||
+          detail.path === '/api/admin/household-settings'
+        );
+
+      const letterOpened =
+        detail?.method === 'POST' &&
+        /^\/api\/m\/owlery\/letters\/[^/]+\/open$/.test(detail.path);
+
+      if (preferenceChanged || letterOpened) {
+        refresh();
+      }
+    };
+
+    window.addEventListener(WRITE_EVENT, onWrite);
+    window.addEventListener('focus', refresh);
+
     refresh();
-    const timer = window.setInterval(refresh, 120_000);
+
+    const timer = window.setInterval(refresh, 15_000);
+
     return () => {
       mounted = false;
+      revision++;
       window.clearInterval(timer);
+      window.removeEventListener(WRITE_EVENT, onWrite);
+      window.removeEventListener('focus', refresh);
     };
-  }, [me?.id, path]);
+  }, [perchOwner, path]);
 
   useEffect(() => onRefusedCopy(() => flushSync(() => setScreenGen((n) => n + 1))), []);
 
@@ -392,13 +462,15 @@ export function App() {
     push('/', () => {
       setPath('/');
       setMe(null);
+      setPerch(null);
+      setPerchOpen(false);
       setSeason((was) => ({ name: was.name, theme: was.name }));
       setMoreOpen(false);
     });
   }
 
   if (path === '/panel') return <Panel />;
-  if (path === '/panel/tasks') return <TasksWall />;
+  if (path === '/panel/tasks') return <StandaloneTasksWall />;
 
   if (me === undefined) {
     return <div className="app"><div className="weave" /></div>;
@@ -410,7 +482,7 @@ export function App() {
 
   const door = oldRemembrallPath(path) ? remembrallDoor(path, window.location.search, me) : null;
 
-  if (!door && path === '/review') return <Review onLeave={() => go('/')} />;
+  if (!door && path === '/review') return <BrandingProvider branding={branding}><Review onLeave={() => go('/')} /></BrandingProvider>;
 
   const deckSlug = path.startsWith('/decks/') ? path.slice('/decks/'.length) : null;
   const familySlug = path.startsWith('/family/') ? safeSegment(path.slice('/family/'.length)) : null;
@@ -427,8 +499,14 @@ export function App() {
   ) : null) ?? (
     path === '/family' ? (
       <Family me={me} go={go} seenAs={!!impersonating} />
-    ) : familySlug ? (
-      <Profile me={me} slug={familySlug} go={go} />
+    ) : (familySlug || (path === '/my-profile' && me.role !== 'guest')) ? (
+      <Profile
+        me={me}
+        slug={familySlug ?? ''}
+        self={path === '/my-profile'}
+        go={go}
+        seenAs={!!impersonating}
+      />
     ) : path === '/owlery' ? (
       <Owlery me={me} postName={postName} postBird={postBird} />
     ) : path === '/map' ? (
@@ -437,9 +515,9 @@ export function App() {
       <Music key={me.id} me={me} go={go} />
     ) : (path === '/pensieve' || path === '/photos') && me.role !== 'guest' ? (
       <Pensieve key={me.id} canSetUpPhotos={me.role === 'admin' && !impersonating} />
-    ) : path === '/tasks/family' && me.role === 'admin' ? (
+    ) : path === '/tasks/family' && (me.role === 'admin' || me.homework_manager) ? (
       <TasksFamily key={me.id} go={go} />
-    ) : path === '/tasks/keeper' && me.role === 'admin' ? (
+    ) : path === '/tasks/keeper' && (me.role === 'admin' || me.homework_manager) ? (
       <TasksKeeperArea key={new URLSearchParams(window.location.search).get('user') ?? ''} initialUser={new URLSearchParams(window.location.search).get('user') ?? ''} onLeave={() => back('/tasks/family', go)} />
     ) : wallSettings !== null ? (
       <WallSettings key={me.id} me={me} page={wallSettings} go={go} />
@@ -447,6 +525,10 @@ export function App() {
       <Tasks me={me} go={go} />
     ) : path === '/grocery' ? (
       <Grocery me={me} />
+    ) : path.startsWith('/calendar/edit/') && (me.role === 'admin' || me.homework_manager) ? (
+      <CalendarEventEditor me={me} go={go} eventId={decodeURIComponent(path.slice('/calendar/edit/'.length))} />
+    ) : path === '/calendar/new' && (me.role === 'admin' || me.homework_manager) ? (
+      <CalendarEventEditor me={me} go={go} initialDate={new URLSearchParams(window.location.search).get('date') ?? ''} />
     ) : path === '/calendar/keeper' && canOpenCalendarKeeper(me.role) ? (
       <CalendarKeeper />
     ) : path === '/calendar' ? (
@@ -465,12 +547,13 @@ export function App() {
 
   const screen = routed ?? (
     <HomeDoor path={path} land={() => { window.history.replaceState({}, '', '/'); setPath('/'); }}>
-      <Home key={`${me.id}:${me.anki ?? 'off'}`} me={me} go={go} />
+      <Home key={`${me.id}:${me.anki ?? 'off'}`} me={me} go={go} houseName={houseName} />
     </HomeDoor>
   );
   const screenKey = `${me.id}|${impersonating?.real.id ?? '-'}|${impersonating?.as.id ?? '-'}|${me.role}|${screenGen}`;
 
   return (
+    <BrandingProvider branding={branding}>
     <div className="app">
       <div className="weave" />
       {impersonating ? (
@@ -502,11 +585,25 @@ export function App() {
               </nav>
             ) : null}
             <div className="side-who">
-              <span className="side-me" aria-hidden="true">{me.name.slice(0, 1).toLocaleUpperCase()}</span>
-              <div className="grow">
+              {me.role !== 'guest' ? (
+                <button
+                  className="side-profile"
+                  type="button"
+                  aria-label="Open my profile"
+                  onClick={() => go('/my-profile')}
+                >
+                  <span className="side-me" aria-hidden="true">
+                    {me.name.slice(0, 1).toLocaleUpperCase()}
+                  </span>
+                  <span className="grow">
+                    <span className="side-name">{me.name}</span>
+                    <span className="side-profile-label">My Profile</span>
+                  </span>
+                </button>
+              ) : (
                 <div className="side-name">{me.name}</div>
-                <button className="signout" type="button" onClick={signOut}>Sign out</button>
-              </div>
+              )}
+              <button className="signout" type="button" onClick={signOut}>Sign out</button>
             </div>
           </div>
         </aside>
@@ -526,6 +623,8 @@ export function App() {
       />
 
       <MobileNavigation
+        onSignOut={signOut}
+        canOpenProfile={me.role !== 'guest'}
         nav={visibleNav}
         houseName={houseName}
         path={path}
@@ -539,6 +638,7 @@ export function App() {
       <EarlierCopyLine />
       {signOutFailed ? <p className="signout-failed" role="alert">You’re still signed in. Try signing out again.</p> : null}
     </div>
+    </BrandingProvider>
   );
 }
 
@@ -584,6 +684,8 @@ export function SideGroup({
 }
 
 export function MobileNavigation({
+  onSignOut,
+  canOpenProfile = false,
   nav,
   houseName = DEFAULT_BRANDING.houseName,
   path,
@@ -591,6 +693,8 @@ export function MobileNavigation({
   onOpenChange,
   onNavigate,
 }: {
+  onSignOut?: () => void;
+  canOpenProfile?: boolean;
   nav: NavItem[];
   houseName?: string;
   path: string;
@@ -604,7 +708,9 @@ export function MobileNavigation({
   const sheetRef = useRef<HTMLElement | null>(null);
   const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
   const wasMoreOpen = useRef(false);
-  const moreActive = model.sheetOnly.some((item) => navHrefIsActive(item.href, path));
+  const moreActive =
+    (canOpenProfile && path === '/my-profile') ||
+    model.sheetOnly.some((item) => navHrefIsActive(item.href, path));
 
   useEffect(() => {
     if (!open) return;
@@ -713,6 +819,25 @@ export function MobileNavigation({
             </button>
             <h2 id="family-more-title">All around {houseName}</h2>
             <nav className="family-more-nav" aria-label={`Every place in ${houseName}`}>
+              {canOpenProfile ? (
+                <div className="family-more-group">
+                  <p className="family-more-group-title">Personal</p>
+                  <div className="family-more-list">
+                    <a
+                      href="/my-profile"
+                      className={path === '/my-profile' ? 'on' : ''}
+                      aria-current={path === '/my-profile' ? 'page' : undefined}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        onNavigate('/my-profile');
+                      }}
+                    >
+                      <span aria-hidden="true">👤</span>
+                      <span>My Profile</span>
+                    </a>
+                  </div>
+                </div>
+              ) : null}
               {[...sheet.groups, ...(sheet.keeper ? [{ id: 'keeper', title: 'Keeper', items: [sheet.keeper] }] : [])].map((group) => (
                 <div className="family-more-group" key={group.id}>
                   {group.title ? <p className="family-more-group-title">{group.title}</p> : null}
@@ -738,6 +863,20 @@ export function MobileNavigation({
                   </div>
                 </div>
               ))}
+              {onSignOut ? (
+                <div className="family-more-group">
+                  <button
+                    className="family-more-signout"
+                    type="button"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onSignOut();
+                    }}
+                  >
+                    Sign out
+                  </button>
+                </div>
+              ) : null}
             </nav>
           </section>
         </div>
@@ -761,21 +900,29 @@ function PerchBell({
   onLetters: () => void;
   className: string;
   postName: string;
-  postBird: 'swan' | 'owl';
+  postBird: import('../../branding.ts').PostBird;
 }) {
   const letters = data?.letters ?? 0;
+  const incoming = data?.flights_in ?? 0;
+  const animal = data?.messenger_animal ?? postBird;
   const waiting = letters > 0;
+  const incomingMessage =
+    `${messengerWords(animal)} is on its way to you…`;
   return (
-    <div className={`perch-shell ${className} ${waiting ? 'perch-waiting' : 'perch-quiet'}`}>
+    <div className={`perch-shell ${className} ${waiting || incoming > 0 ? 'perch-waiting' : 'perch-quiet'}`}>
       <button
         className="perch-trigger"
         type="button"
-        aria-label={`${postName} mail, ${waiting ? `${letters} waiting` : 'none waiting'}`}
+        aria-label={`${postName} mail, ${data === null ? 'status unavailable' : `${letters} waiting, ${incoming} incoming`}`}
         aria-expanded={open}
         onClick={onToggle}
       >
-        {postBird === 'swan' ? <Swan className="perch-bird" /> : <Icon name="owl" className="i perch-bird" />}
-        <span>{postName} · Mail{waiting ? ` (${letters})` : ''}</span>
+        <MessengerArtwork animal={data?.messenger_animal ?? postBird} className="perch-bird" />
+        <span>
+          {postName} · Mail
+          {waiting ? ` (${letters})` : ''}
+          {incoming > 0 ? ' · Incoming' : ''}
+        </span>
       </button>
       {open ? (
         <div className="perch-popover">
@@ -785,9 +932,28 @@ function PerchBell({
                 ? `1 letter waits in ${postName}`
                 : `${letters} letters wait in ${postName}`}
             </button>
-          ) : (
+          ) : null}
+          {incoming > 0 ? (
+            <button
+              className="perch-line perch-letter-line"
+              type="button"
+              onClick={onLetters}
+            >
+              {incomingMessage}
+            </button>
+          ) : null}
+          {incoming > 0 ? (
+            <p className="perch-line">
+              You'll know whose when it lands.
+            </p>
+          ) : null}
+          {data === null ? (
+            <p className="perch-line">
+              Mail status is not available yet.
+            </p>
+          ) : !waiting && incoming === 0 ? (
             <p className="perch-line">Nothing waits. All is well.</p>
-          )}
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -800,4 +966,51 @@ function safeSegment(value: string): string {
   } catch {
     return value;
   }
+}
+
+
+/**
+ * The standalone tasks wall receives branding independently
+ * of a signed-in household member.
+ */
+function StandaloneTasksWall() {
+  const [branding, setBranding] = useState<
+    Awaited<ReturnType<typeof api.panel>>['branding']
+  >(undefined);
+
+  useEffect(() => {
+    let live = true;
+    let pending = false;
+
+    const refresh = async () => {
+      if (pending) return;
+      pending = true;
+
+      try {
+        const panel = await api.panel();
+        if (live && panel.branding) {
+          setBranding(panel.branding);
+        }
+      } catch {
+        // Keep the last successfully loaded branding.
+        // The next scheduled read will retry.
+      } finally {
+        pending = false;
+      }
+    };
+
+    void refresh();
+    const timer = window.setInterval(refresh, 60000);
+
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  return (
+    <BrandingProvider branding={branding}>
+      <TasksWall />
+    </BrandingProvider>
+  );
 }

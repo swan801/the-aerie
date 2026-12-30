@@ -1,3 +1,4 @@
+import { BrandingProvider } from '../client/src/branding-context.tsx';
 // Burrow Koin on the kitchen wall, what the wall draws (run ISA wall-kit
 // F9, release G3: ISC-79, ISC-80, ISC-87, ISC-88, ISC-121, ISC-136, ISC-137). Names,
 // tasks, items and reasons are made up.
@@ -16,7 +17,15 @@ import { KoinTabs } from '../client/src/screens/TasksWall.tsx';
 import { KIT, kitPicture, type KitPlace } from '../client/src/wall/kit/kit.ts';
 import { storyPicture, taskPictureKey } from '../client/src/wall/koin/koin-wall.ts';
 
-const render = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node);
+const render = (
+  node: Parameters<typeof renderToStaticMarkup>[0],
+  coinName = 'Burrow Koin'
+) => renderToStaticMarkup(
+  createElement(BrandingProvider, {
+    branding: { coinName },
+    children: node,
+  })
+);
 const noop = () => {};
 const NAMES = ['Cora', 'Dell', 'Etta', 'Faye', 'Gwen', 'Hope'];
 const AMOUNTS = [21, 7, 42, 14, 35, 28];
@@ -80,7 +89,7 @@ describe('when she earns: coins by motion and "+N" in words (ISC-80)', () => {
     expect(html).toContain('aria-label="Etta has 128 Burrow Koin, 10 just earned"');
     // Restated for the arrival over her ring (the lead's calls, 15:41 and 18:36): each falling coin is the kit's small coin at the mockup's 46 px.
     expect(html.split(`<span class="wall-koin-drop" data-picture="koin-small">${PIC('root', 'koin-small', 46)}</span>`)).toHaveLength(4);
-    expect(html).toContain('<span class="wall-koin-plus">+10<small>Koin</small></span>');
+    expect(html).toContain('<span class="wall-koin-plus">+10<small>Burrow Koin</small></span>');
     expect(render(createElement(KoinBadgeView, { koin: { balance: 128, waiting: 0, newest: null }, name: 'Etta', arriving: { seq: 9, amount: 10 }, kit: BARE })).match(/class="wall-koin-drop" data-picture="koin-small"><\/span>/g)).toHaveLength(3);
     const css = readFileSync(join(import.meta.dir, '../client/src/wall/koin/koin-wall.css'), 'utf8');
     expect(css).toMatch(/\.wall-koin-drop \{[^}]*animation: wall-koin-drop/);
@@ -191,7 +200,7 @@ describe('her own story behind her PIN (ISC-87)', () => {
   test('her open list has two word buttons, My list and My Koin, the one showing pressed', () => {
     const html = render(createElement(KoinTabs, { tab: 'koin', onTab: noop }));
     expect(html).toContain('aria-pressed="false">My list</button>');
-    expect(html).toContain('aria-pressed="true">My Koin</button>');
+    expect(html).toContain('aria-pressed="true">My Burrow Koin</button>');
   });
 });
 
@@ -218,4 +227,66 @@ test('the wall\'s Koin stylesheet: tokens only, no transition, text at least 20 
   // What is read across the kitchen, her balance, is at least 32 px.
   expect(css).toMatch(/\.wall-koin > b \{[^}]*font-size: (3[2-9]|[4-9]\d)px/);
   expect(css).toMatch(/\.wall-koin-owes b \{[^}]*font-size: (3[2-9]|[4-9]\d)px/);
+});
+
+
+describe('Aerie configurable reward currency', () => {
+  for (const coinName of ['Cygnets', 'Test Coins']) {
+    test(`balance and earnings use ${coinName}`, () => {
+      const html = render(createElement(KoinBadgeView, {
+        koin: { balance: 25, waiting: 0, newest: null },
+        name: 'Test Member',
+        arriving: { seq: 1, amount: 5 },
+      }), coinName);
+
+      expect(html).toContain(
+        `Test Member has 25 ${coinName}, 5 just earned`
+      );
+      expect(html).toContain(`+5<small>${coinName}</small>`);
+    });
+
+    test(`debt uses ${coinName}`, () => {
+      const html = render(createElement(KoinBadgeView, {
+        koin: { balance: -12, waiting: 0, newest: null },
+        name: 'Test Member',
+      }), coinName);
+
+      expect(html).toContain(`Test Member owes 12 ${coinName}`);
+    });
+
+    test(`reward history uses ${coinName}`, () => {
+      const html = render(createElement(KoinStoryView, {
+        story: STORY,
+        today: '2026-11-22',
+        page: 0,
+        onNewer: noop,
+        onOlder: noop,
+      }), coinName);
+
+      expect(html).toContain(`My ${coinName} story`);
+      expect(html).toContain(`The next 5 ${coinName} you earn`);
+    });
+  }
+});
+
+
+describe('Configurable reward navigation', () => {
+  for (const coinName of ['Cygnets', 'Test Coins']) {
+    test(`reward tab uses ${coinName}`, () => {
+      const html = render(
+        createElement(KoinTabs, {
+          tab: 'koin',
+          onTab: noop,
+        }),
+        coinName
+      );
+
+      expect(html).toContain(
+        `aria-pressed="true">My ${coinName}</button>`
+      );
+      expect(html).toContain(
+        'aria-pressed="false">My list</button>'
+      );
+    });
+  }
 });

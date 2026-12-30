@@ -134,6 +134,26 @@ describe('the auth door', () => {
     });
   });
 
+  test('a unique called name is a friendly login alias, while the real username remains returned', async () => {
+    const app = freshApp();
+    await setSecret(app.db, userId('Maya'), 'copper-willow-42');
+    app.db.query('UPDATE users SET called = ? WHERE id = ?').run('Pops', userId('Maya'));
+
+    const response = await login(app, ' pops ', 'copper-willow-42');
+    expect(response.status).toBe(200);
+    expect(await responseJson<{ id: string; username: string; name: string }>(response)).toMatchObject({
+      id: userId('Maya'), username: 'maya', name: 'Maya',
+    });
+  });
+
+  test('a duplicate called name is not a login alias', async () => {
+    const app = freshApp();
+    await setSecret(app.db, userId('Maya'), 'copper-willow-42');
+    app.db.query('UPDATE users SET called = ? WHERE id IN (?, ?)').run('Pops', userId('Maya'), userId('Sam'));
+
+    expect((await login(app, 'pops', 'copper-willow-42')).status).toBe(401);
+  });
+
   test('an unknown username gets the uniform 401 and records a null-user attempt', async () => {
     const app = freshApp();
     await setSecret(app.db, userId('Alex'), 'lantern-meadow-11');

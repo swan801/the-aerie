@@ -43,8 +43,8 @@ export type KitEntry = {
  */
 export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
   root: [
-    { key: 'koin', label: 'Burrow Koin: a gold coin with a K', ground: true },
-    { key: 'koin-small', label: 'Burrow Koin, small: a gold coin with a K', ground: true },
+    { key: 'koin', label: 'Reward currency: a gold coin with a K', ground: true },
+    { key: 'koin-small', label: 'Reward currency, small: a gold coin with a K', ground: true },
     { key: 'family', label: 'The whole family: eight figures under the moon', ground: false },
     { key: 'masthead', label: 'The Daily Aerie, the front page title', ground: false },
   ],
@@ -65,6 +65,13 @@ export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
     { key: 'dressed', label: 'Get dressed: a dress on a hanger', ground: true },
     { key: 'hair', label: 'Brush hair: a hairbrush and a hair bow', ground: true },
     { key: 'school', label: 'Schoolwork: a slate, a pencil and an apple', ground: true },
+    { key: 'homework', label: 'Homework: a checked school paper', ground: true },
+    { key: 'math', label: 'Math: numbers and counting blocks', ground: true },
+    { key: 'science', label: 'Science: a bubbling experiment flask', ground: true },
+    { key: 'reading', label: 'Reading: an open book with a bookmark', ground: true },
+    { key: 'spelling', label: 'Spelling: alphabet blocks', ground: true },
+    { key: 'history', label: 'History: a timeline and old building', ground: true },
+    { key: 'art', label: 'Art: a paint palette and brush', ground: true },
     { key: 'table', label: 'Set the table: a table laid with plates, a cup and a candle', ground: true },
     { key: 'fold', label: 'Fold clothes: a stack of folded clothes', ground: true },
     { key: 'bath', label: 'Bath time: a bathtub with bubbles and a duck', ground: true },

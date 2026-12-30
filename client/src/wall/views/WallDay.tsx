@@ -12,9 +12,9 @@ import { createAnswerOrder } from '../../answer-order.ts';
 import { CalendarPanelSection } from '../../screens/CalendarToday.tsx';
 import { PensieveWallSection, usePensieveTurn, wallSlides } from '../../screens/PensieveWall.tsx';
 import { BreadPanelSection, GroceryPanelSection, QuillPanelRows, runPanelGroceryAdd } from '../../screens/Panel.tsx';
-import { FlyingOwl, LayeredLetter, postDay } from '../../screens/Owlery.tsx';
-import { Swan } from '../../Swan.tsx';
-import { DEFAULT_BRANDING, type PostBird } from '../../../../branding.ts';
+import { LayeredLetter, postDay } from '../../screens/Owlery.tsx';
+import { MessengerArtwork } from '../../MessengerArtwork.tsx';
+import { DEFAULT_BRANDING, messengerWords, type PostBird } from '../../../../branding.ts';
 import { patFeedWanted, type WallPanel } from '../contract.ts';
 import { todayCard, type TodayView } from '../home/today.ts';
 import { WallFit } from './WallFit.tsx';
@@ -65,8 +65,8 @@ export function WallPost({ post, postName = DEFAULT_BRANDING.postName, postBird 
         <div className="ow-panel-flights">
           {post.flights.map((flight, index) => (
             <div className="ow-panel-flight" key={`${flight.to}-${index}`}>
-              {postBird === 'swan' ? <Swan className="ow-fly" /> : <FlyingOwl />}
-              <span>{postBird === 'swan' ? 'A swan' : 'An owl'} is on its way to {flight.to}…</span>
+              <MessengerArtwork animal={flight.animal ?? postBird} delivery className="ow-fly" />
+              <span>{messengerWords(flight.animal ?? postBird)} is on its way to {flight.to}…</span>
             </div>
           ))}
         </div>
@@ -86,7 +86,7 @@ export function WallPost({ post, postName = DEFAULT_BRANDING.postName, postBird 
           ))}
         </div>
       ) : null}
-      <p className="ow-panel-quiet">Sealed letters stay sealed. The wall only ever knows that an owl flew.</p>
+      <p className="ow-panel-quiet">Sealed letters stay sealed. The wall only knows that a messenger is on its way.</p>
     </section>
   );
 }

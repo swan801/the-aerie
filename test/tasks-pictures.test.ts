@@ -71,7 +71,8 @@ describe('the keyword pick (ISC-71, ISC-72)', () => {
     const fits: [string, string][] = [
       ['Make your bed', 'bed'], ['Brush your teeth', 'teeth'], ['Brush hair', 'hair'], ['Feed the dogs', 'dogs'], ['Bath time', 'bath'],
       ['Clean the bathroom', 'bathroom'], ['Get dressed', 'dressed'], ['Fold your clothes', 'fold'], ['Laundry to the hamper', 'laundry'],
-      ['Practice piano', 'piano'], ['Schoolwork', 'school'], ['Read a chapter', 'book'], ['Set the table', 'table'], ['Unload the dishes', 'dishes'],
+      ['Practice piano', 'piano'], ['Do math', 'math'], ['Science experiment', 'science'], ['Read a chapter', 'book'], ['Reading practice', 'reading'],
+      ['Spelling words', 'spelling'], ['History lesson', 'history'], ['Draw a picture for art', 'art'], ['Homework', 'homework'], ['Schoolwork', 'school'], ['Set the table', 'table'], ['Unload the dishes', 'dishes'],
       ['Kitchen counters', 'kitchen'], ['Wipe the windows', 'wipe'], ['Take out the trash', 'trash'], ['Water the plants', 'plants'],
       ['Tidy toys', 'toys'], ['Put shoes away', 'shoes'], ['Sweep the porch', 'broom'], ['Living room zone', 'broom'], ['Bedroom zone', 'bed'],
       ['Dining room zone', 'table'], ['Pantry zone', 'kitchen'], ['Backyard zone', 'plants'], ['Study zone', 'school'],

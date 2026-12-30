@@ -8,6 +8,7 @@ const repo=resolve(import.meta.dir,'../..'),root=resolve(process.argv[2]??join(r
 if(!relative(join(repo,'var'),root)||relative(join(repo,'var'),root).startsWith('..'))throw new Error('Use a new directory under this worktree’s var');
 mkdirSync(root);const assets=join(root,'assets');
 for(const key of Object.keys(process.env))if(key.startsWith('BURROW_'))delete process.env[key];
+process.env.BURROW_FAMILY_CONFIG = import.meta.dir + '/../../data/family.json';
 Object.assign(process.env,{BURROW_MEDIA:join(root,'media'),BURROW_NARRATION:join(root,'narration'),BURROW_ANKI_MANIFEST:''});
 const DateBase=Date;let at=DateBase.parse('2026-10-20T19:40:00Z');
 globalThis.Date=class extends DateBase {constructor(value?:string|number|Date){super(typeof value==='string'?DateBase.parse(value):value instanceof DateBase?value.getTime():value??at);}static now(){return at;}} as DateConstructor;

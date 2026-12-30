@@ -1,3 +1,13 @@
+import { isPostBird } from '../branding.ts';
+import {
+  readBranding,
+  resolveFamilyConfigPath,
+} from './seed.ts';
+import { resolve } from 'node:path';
+import {
+  validateBranding,
+  saveHouseholdBranding,
+} from './household-settings.ts';
 import type { DB } from './db.ts';
 import { audit, type AuditRow } from './audit.ts';
 import {
@@ -336,7 +346,7 @@ export function activityLog(
 }
 
 function adminPerson(db: DB, user: User) {
-  const { secret_hash, ...safe } = user;
+  const { secret_hash, homework_manager: _homeworkManager, messenger_animal: _messengerAnimal, ...safe } = user;
   return {
     ...safe,
     grants: listGrants(db, user.id),
@@ -423,7 +433,7 @@ function scopeOptions() {
   labels.set('calendar:keeper', "The Calendar · keeper's desk (acts for a Keeper)");
   labels.set('music:keeper', "Music · home speakers (acts for a Keeper)");
   labels.set('pensieve:keeper', "Pensieve · who is who in the photos (acts for a Keeper)");
-  labels.set('tasks:keeper', "Tasks · keeper's desk (acts for a Keeper); never Burrow Koin's gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone");
+  labels.set('tasks:keeper', "Tasks · keeper's desk (acts for a Keeper); never reward currency gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone");
   labels.set('map:keeper', "The Marauder's Map · keeper's desk (acts for a Keeper)");
   return mintableScopes().map((scope) => ({
     scope, label: labels.get(scope)!, family_only: FAMILY_ONLY_MODULES.has(scope.split(':')[0]),
@@ -467,6 +477,85 @@ export async function handleAdmin(
   body: BodyReader,
 ): Promise<unknown> {
   const sub = url.pathname.slice('/api/admin'.length) || '/';
+
+
+  if (sub === '/household-settings' &&
+      (req.method === 'GET' || req.method === 'PUT')) {
+
+    if (
+      actor.kind !== 'user' ||
+      actor.user.role !== 'admin' ||
+      actor.via
+    ) {
+      throw forbidden('Administrator sign-in required.');
+    }
+
+    if (req.method === 'GET') {
+      return readBranding();
+    }
+
+    const input = await body<unknown>();
+
+    let branding;
+    try {
+      branding = validateBranding(input);
+    } catch (error) {
+      throw badRequest(
+        error instanceof Error
+          ? error.message
+          : 'Invalid household settings.',
+      );
+    }
+
+    const before = readBranding();
+
+    const overrides = [
+      ['houseName', 'BURROW_HOUSE_NAME'],
+      ['dailyTitle', 'BURROW_DAILY_TITLE'],
+      ['coinName', 'BURROW_COIN_NAME'],
+      ['postName', 'BURROW_POST_NAME'],
+      ['postBird', 'BURROW_POST_BIRD'],
+    ] as const;
+
+    for (const [field, variable] of overrides) {
+      const override = process.env[variable]?.trim();
+
+      if (!override) continue;
+
+      if (field === 'postBird' &&
+          !isPostBird(process.env[variable])) continue;
+
+      if (branding[field] !== before[field]) {
+        throw badRequest(
+          `${field} is controlled by ${variable}. ` +
+          'Remove the environment override before changing it.'
+        );
+      }
+    }
+
+    const configPath = resolve(resolveFamilyConfigPath());
+    const defaultPath = resolve(import.meta.dir, '../data/family.json');
+
+    if (configPath === defaultPath) {
+      if (process.env.BURROW_FAMILY_CONFIG?.trim()) {
+        throw badRequest('Use a private local configuration file.');
+      }
+      saveHouseholdBranding(branding);
+    } else {
+      saveHouseholdBranding(branding, undefined, configPath);
+    }
+    const after = readBranding();
+
+    audit(
+      db,
+      actor,
+      'admin.household-settings.update',
+      'household-branding',
+      { before, after },
+    );
+
+    return after;
+  }
 
   if (sub === '/stats/overview' && req.method === 'GET') {
     return activityOverview(

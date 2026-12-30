@@ -1,3 +1,4 @@
+import { BrandingProvider } from '../branding-context.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, call, type MapCommandResult, type MapDevice, type PensievePanelBlock, type PensieveSlide } from '../api.ts';
 import { pensieveSrc } from '../pensieve.ts';
@@ -295,6 +296,7 @@ function WallStage() {
   const placesOn = wallPlacesToday(wallPlacesOn(), panel?.blocks.grocery?.dinner, houseDay(now), panel?.blocks.map?.weather, now, panel?.blocks.pensieve?.people, panel?.blocks.calendar?.countdowns);
 
   return (
+      <BrandingProvider branding={panel?.branding}>
       <WallHoldContext.Provider value={hold}>
       <WallFacesProvider people={panel?.blocks.pensieve?.people}>
       <div
@@ -344,5 +346,6 @@ function WallStage() {
       </div>
       </WallFacesProvider>
       </WallHoldContext.Provider>
+      </BrandingProvider>
   );
 }

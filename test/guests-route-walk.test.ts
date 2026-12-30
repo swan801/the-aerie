@@ -34,6 +34,7 @@ function anonymous(text: string, guest: { id: string; name: string; glyph: strin
 test('ISC-377: registry GET route walk hides an active guest from family people and a bound member agent', async () => {
   const savedEnv = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
   for (const [key] of savedEnv) delete process.env[key];
+  process.env.BURROW_FAMILY_CONFIG = import.meta.dir + '/../data/family.json';
   process.env.BURROW_TZ = 'America/Chicago';
   const realFetch = globalThis.fetch;
   let networkAttempts = 0;
@@ -179,6 +180,10 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
         row('owlery', 'owlery_owls', 'user_id'); row('owlery', 'owlery_letters', 'sender'); row('owlery', 'owlery_letters', 'audience');
       },
       calendar: async () => {
+        const local = '/api/m/calendar/local-events';
+        await call(guest.id, local, {}, 'POST', 403);
+        await call(guest.id, local + '/missing', {}, 'PATCH', 403);
+        await call(guest.id, local + '/missing', {}, 'DELETE', 403);
         await call(guest.id, '/api/m/calendar/countdowns/voice', { name: 'Fixture trip' }, 'POST', 403);
         const spoken = { key: 'route-walk-voice-key', title: 'Fixture event', day: '2026-12-12', start: '09:00' };
         await call(guest.id, '/api/m/calendar/events/voice', spoken, 'POST', 403);
@@ -204,6 +209,11 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
         row('grocery', 'grocery_items', 'added_by');
       },
       tasks: async () => {
+        const tasks = '/api/m/tasks/tasks';
+        await call(guest.id, tasks, {}, 'POST', 403);
+        await call(guest.id, tasks + '/task_seed_bed', {}, 'PATCH', 403);
+        await call(guest.id, tasks + '/task_seed_bed/archive', {}, 'POST', 403);
+        await call(guest.id, tasks + '/task_seed_bed/assign', {}, 'POST', 403);
         for (const [path, body] of [
           ['/api/m/tasks/marks', {task_id:'task_seed_bed',done:true}],
           ['/api/m/tasks/steps', {task_id:'task_seed_bed',step_id:'missing',done:true}],

@@ -43,6 +43,7 @@ export function openDb(path = defaultDbPath(), extraMigrations: Migration[] = []
 
 export type Migration = {
   name: string;
+  previousName?: string;
   sql: string;
   run?: (db: DB) => void;
   /** Apply control/trigger migrations after ordinary tables, preserving order within each phase. */
@@ -71,7 +72,7 @@ function migrate(db: DB, extra: Migration[]): void {
   const core = coreMigrations();
   const ordered = [...core, ...extra.filter(m => !m.afterTables), ...extra.filter(m => m.afterTables)];
   for (const m of ordered) {
-    if (applied.has(m.name)) continue;
+    if (applied.has(m.name) || (m.previousName && applied.has(m.previousName))) continue;
 
     // A SQLite table rebuild (the only way to change a CHECK constraint) needs
     // `PRAGMA foreign_keys=OFF`, which is a no-op inside a transaction. Such a

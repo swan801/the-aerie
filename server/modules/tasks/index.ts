@@ -33,6 +33,23 @@ function parent(ctx: Ctx): string {
     throw forbidden('that one is for grown-ups');
   return id;
 }
+function homeworkManager(ctx: Ctx): string {
+  if (ctx.actor.kind === 'agent' && !ctx.actor.scopes.includes('tasks:keeper'))
+    throw forbidden('this needs the tasks:keeper scope');
+  if (ctx.actor.kind !== 'user' && ctx.actor.kind !== 'agent')
+    throw forbidden('homework management needs a family sign-in');
+  const id = ctx.actor.kind === 'agent' ? keeperPerson(ctx.db, ctx.actor) : actorPerson(ctx.actor);
+  const live = id ? getUser(ctx.db, id) : null;
+  if (!live || live.disabled_at || live.role === 'guest' || (live.role !== 'admin' && !live.homework_manager))
+    throw forbidden('homework management is not enabled for this person');
+  return id!;
+}
+function homeworkTask(ctx: Ctx, task: ReturnType<typeof taskById>): void {
+  const id = ctx.actor.kind === 'agent' ? keeperPerson(ctx.db, ctx.actor) : actorPerson(ctx.actor);
+  const live = id ? getUser(ctx.db, id) : null;
+  if (!live || (live.role !== 'admin' && task.worth !== null && task.worth > 0))
+    throw forbidden('reward tasks are managed by a parent');
+}
 /** A parent, or a parent's bound agent carrying tasks:keeper and tasks:write, can work the zone controls. */
 function zoneControllable(ctx: Ctx): boolean {
   if (ctx.actor.kind === 'agent' && !ctx.actor.scopes.includes('tasks:write'))
@@ -64,13 +81,13 @@ function shopCount(db: DB, user: string): { shop_can_get?: number } {
 }
 function todayPayload(db: DB, user: string, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), user_id: user, read_aloud: readAloud(db, user), items: listFor(db, user, day, at) }; }
 function keeperPayload(ctx: Ctx) {
-  const keeper = parent(ctx);
+  const keeper = homeworkManager(ctx);
   const people = namePeople(ctx.db, family(ctx.db), keeper), user = person(ctx.db, ctx.url.searchParams.get('user') || people.find(p => p.role === 'member')?.id);
   const today = todayKey();
   return { people: people.map(({ id, name, glyph }) => ({ id, name, glyph })), user_id: user, today: todayPayload(ctx.db, user), week: Array.from({ length: 7 }, (_, i) => { const day = shiftDay(today, i); return { day, items: listFor(ctx.db, user, day) }; }), tasks: tasksIn(ctx.db).map(publicTask), read_aloud: readAloud(ctx.db, user), pin_set: !!ctx.db.query('SELECT 1 FROM tasks_pins WHERE user_id=?').get(user) };
 }
 function familyPayload(ctx: Ctx) {
-  const keeper = parent(ctx);
+  const keeper = homeworkManager(ctx);
   const at = Date.now(), day = dayOf(at);
   const all = namePeople(ctx.db, family(ctx.db), keeper).map(({ id, name, glyph, role }) => ({
     id, name, glyph, role, items: listFor(ctx.db, id, day, at),
@@ -104,7 +121,7 @@ function familyPayload(ctx: Ctx) {
   }) };
 }
 function recordPayload(ctx: Ctx) {
-  parent(ctx);
+  homeworkManager(ctx);
   const user = person(ctx.db, ctx.url.searchParams.get('user'));
   const days = Array.from({ length: 14 }, (_, i) => shiftDay(todayKey(), i - 13));
   const tasks = tasksIn(ctx.db).map(task => {
@@ -205,35 +222,35 @@ async function zoneDoneAnswer(db: DB, result: ZoneGirlOpen): Promise<ZoneControl
 }
 const routes: BurrowModule['routes'] = [
   { method: 'GET', path: '/today', scope: 'tasks:read', handler: ctx => todayPayload(ctx.db, viewer(ctx, ctx.url.searchParams.get('user'))) },
-  { method: 'GET', path: '/keeper', scope: 'tasks:read', admin: true, handler: keeperPayload },
+  { method: 'GET', path: '/keeper', scope: 'tasks:read', handler: keeperPayload },
   // Her own Burrow Koin page (ISC-87): herself, or a parent asking for her; behind her PIN at the wall the proxy pins it to her list.
   { method: 'GET', path: '/koin', scope: 'tasks:read', handler: ctx => {
       const before = ctx.url.searchParams.get('before');
       if (before !== null && !/^[1-9][0-9]{0,15}$/.test(before)) throw badRequest('before is a row number');
       return koinStory(ctx.db, viewer(ctx, ctx.url.searchParams.get('user')), before === null ? null : Number(before));
     } },
-  { method: 'GET', path: '/family', scope: 'tasks:read', admin: true, handler: familyPayload },
-  { method: 'GET', path: '/record', scope: 'tasks:read', admin: true, handler: recordPayload },
-  { method: 'POST', path: '/tasks', scope: 'tasks:write', admin: true, handler: async (ctx) => {
-      parent(ctx);
+  { method: 'GET', path: '/family', scope: 'tasks:read', handler: familyPayload },
+  { method: 'GET', path: '/record', scope: 'tasks:read', handler: recordPayload },
+  { method: 'POST', path: '/tasks', scope: 'tasks:write', handler: async (ctx) => {
+      homeworkManager(ctx);
       const b = objectBody(await ctx.body());
-      return ctx.db.transaction(() => { parent(ctx); const task = editedTask(ctx.db, b); refuseAgentKoinEdit(ctx, b, null, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.add', task.id, {}); return publicTask(task); }).immediate();
+      return ctx.db.transaction(() => { homeworkManager(ctx); const task = editedTask(ctx.db, b); homeworkTask(ctx, task); refuseAgentKoinEdit(ctx, b, null, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.add', task.id, {}); return publicTask(task); }).immediate();
     } },
-  { method: 'PATCH', path: '/tasks/:id', scope: 'tasks:write', admin: true, handler: async (ctx) => {
-      parent(ctx);
+  { method: 'PATCH', path: '/tasks/:id', scope: 'tasks:write', handler: async (ctx) => {
+      homeworkManager(ctx);
       const b = objectBody(await ctx.body());
-      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!), task = editedTask(ctx.db, b, old); refuseAgentKoinEdit(ctx, b, old, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.edit', task.id, {}); return publicTask(task); }).immediate();
+      return ctx.db.transaction(() => { homeworkManager(ctx); const old = taskById(ctx.db, ctx.params.id!); homeworkTask(ctx, old); const task = editedTask(ctx.db, b, old); homeworkTask(ctx, task); refuseAgentKoinEdit(ctx, b, old, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.edit', task.id, {}); return publicTask(task); }).immediate();
     } },
-  { method: 'POST', path: '/tasks/:id/assign', scope: 'tasks:write', admin: true, handler: async (ctx) => {
-      parent(ctx);
+  { method: 'POST', path: '/tasks/:id/assign', scope: 'tasks:write', handler: async (ctx) => {
+      homeworkManager(ctx);
       const b = objectBody(await ctx.body());
       if (Object.keys(b).some(k => !['who', 'mode', 'start_person'].includes(k)))
         throw badRequest('choose who does it');
-      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!), task = editedTask(ctx.db, b, old); refuseAgentKoinEdit(ctx, b, old, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.assign', task.id, {}); return publicTask(task); }).immediate();
+      return ctx.db.transaction(() => { homeworkManager(ctx); const old = taskById(ctx.db, ctx.params.id!); homeworkTask(ctx, old); const task = editedTask(ctx.db, b, old); homeworkTask(ctx, task); refuseAgentKoinEdit(ctx, b, old, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.assign', task.id, {}); return publicTask(task); }).immediate();
     } },
-  { method: 'POST', path: '/tasks/:id/archive', scope: 'tasks:write', admin: true, handler: ctx => {
-      parent(ctx);
-      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!); refuseAgentKoinArchive(ctx, old); const task = { ...old, archived_at: now() }; saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.archive', task.id, {}); return { ok: true }; }).immediate();
+  { method: 'POST', path: '/tasks/:id/archive', scope: 'tasks:write', handler: ctx => {
+      homeworkManager(ctx);
+      return ctx.db.transaction(() => { homeworkManager(ctx); const old = taskById(ctx.db, ctx.params.id!); homeworkTask(ctx, old); refuseAgentKoinArchive(ctx, old); const task = { ...old, archived_at: now() }; saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.archive', task.id, {}); return { ok: true }; }).immediate();
     } },
   ...(['mark', 'step', 'send_back'] as const).map(kind => ({ method: 'POST' as const, path: kind === 'mark' ? '/marks' : kind === 'step' ? '/steps' : '/send-backs', scope: 'tasks:write', ...(kind === 'send_back' ? { admin: true } : {}), handler: async (ctx: Ctx) => {
       const b = objectBody(await ctx.body());

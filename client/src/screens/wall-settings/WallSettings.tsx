@@ -5,6 +5,7 @@
  * App.tsx routes here only while wallSettingsPage says the address is a page.
  */
 import type { Person } from '../../api.ts';
+import { useBranding } from '../../branding-context.tsx';
 import { WALL_SETTINGS_PATH, WALL_SETTINGS_SECTIONS } from './sections.ts';
 import './wall-settings.css';
 
@@ -16,6 +17,7 @@ const GROUPS = [
 ];
 
 export function WallSettings({ me, page, go }: { me: Person; page: string; go: (href: string) => void }) {
+  const { coinName } = useBranding();
   const on = WALL_SETTINGS_SECTIONS.filter((section) => section.ready);
   const open = page === 'hub' ? null : on.find((section) => section.id === page);
   if (open) return <open.Section me={me} go={go} />;
@@ -27,7 +29,7 @@ export function WallSettings({ me, page, go }: { me: Person; page: string; go: (
           const sections = on.filter((section) => ids.includes(section.id));
           return sections.length ? (
             <section className="wall-settings-card" key={name}>
-              <h2>{name}</h2>
+              <h2>{name === 'Koin' ? coinName : name}</h2>
               <ul>
                 {sections.map((section) => {
                   const href = `${WALL_SETTINGS_PATH}/${section.id}`;
@@ -35,7 +37,7 @@ export function WallSettings({ me, page, go }: { me: Person; page: string; go: (
                     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
                     event.preventDefault();
                     go(href);
-                  }}>{section.label}</a></li>;
+                  }}>{section.id === 'give' ? `Give or take ${coinName}` : section.id === 'earners' ? `Who earns ${coinName}` : section.label}</a></li>;
                 })}
               </ul>
             </section>

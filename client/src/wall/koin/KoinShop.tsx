@@ -1,3 +1,4 @@
+import { useBranding } from '../../branding-context.tsx';
 /**
  * The shop: a child's Burrow Koin shop behind her PIN at the wall (run ISA
  * wall-kit F9, release G4: ISC-82, ISC-83, ISC-84, ISC-122,
@@ -35,16 +36,17 @@ export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, o
   /** The kit's lists: KIT on the wall, a test's own lists in a test. */
   kit?: KitLists;
 }) {
+  const { coinName } = useBranding();
   const pages = Math.max(1, Math.ceil(shop.items.length / SHOP_PAGE)), shown = Math.min(page, pages - 1);
   const owes = shop.balance < 0, held = shop.waiting.reduce((sum, w) => sum + w.price, 0);
-  const said = sheet ? answerWords(sheet) : null;
+  const said = sheet ? answerWords(sheet, coinName) : null;
   return (
     <div className="koin-story koin-shop">
       <section className="card" aria-label="My purse">
         <h2 className="label">My purse <em>only mine</em></h2>
         <div className="koin-purse-head">
           <span className="koin-purse-coin" data-picture="koin" aria-hidden="true"><KitPicture place="root" name="koin" on="card" size={PURSE_PX} kit={kit} /></span>
-          <div>{owes ? <><span>You owe</span><b>{-shop.balance}</b><span>Koin</span></> : <><b>{shop.balance}</b><span>Koin to spend</span></>}</div>
+          <div>{owes ? <><span>You owe</span><b>{-shop.balance}</b><span>{coinName}</span></> : <><b>{shop.balance}</b><span>{coinName} to spend</span></>}</div>
         </div>
         {held ? <p className="koin-held">{held} set aside, waiting</p> : null}
         <h3 className="label koin-waiting-label">Waiting <em>up to {shop.most_waiting} at once</em></h3>
@@ -55,10 +57,10 @@ export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, o
         ) : <p className="koin-quiet">Nothing waiting. Tap Ask for it on anything that says You can get this.</p>}
         {shop.answered.length ? (
           <ul className="koin-rows koin-answered" aria-label="Answered">
-            {shop.answered.slice(0, 2).map((a) => <li key={a.seq}><b>{a.item_name}</b><span>{answerWords(a).title}</span></li>)}
+            {shop.answered.slice(0, 2).map((a) => <li key={a.seq}><b>{a.item_name}</b><span>{answerWords(a, coinName).title}</span></li>)}
           </ul>
         ) : null}
-        <p className="koin-quiet koin-foot">Mom or Dad answer on their phone. If they say no, your Koin come back to you.</p>
+        <p className="koin-quiet koin-foot">Mom or Dad answer on their phone. If they say no, your {coinName} come back to you.</p>
       </section>
       <section className="card" aria-label="The shop">
         <h2 className="label">The shop <em>stocked by Mom and Dad</em></h2>
@@ -106,6 +108,7 @@ export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, o
 
 /** The shop, read and asked through her wall session. `parent`: a parent's PIN opened her list, so nothing is asked. */
 export function KoinShopPage({ request, user, parent }: { request: TaskTransport; user: string; parent: boolean }) {
+  const { coinName } = useBranding();
   const [shop, setShop] = useState<WallShop | null>(null), [problem, setProblem] = useState(''), [line, setLine] = useState('');
   const [page, setPage] = useState(0), [asking, setAsking] = useState<string | null>(null), [sheet, setSheet] = useState<Answered | null>(null);
   const live = useRef(true);
@@ -130,7 +133,7 @@ export function KoinShopPage({ request, user, parent }: { request: TaskTransport
       keys.current.delete(id);
       if (!live.current) return;
       setShop(answer.shop);
-      setLine(askWords(answer, item.name, answer.shop.most_waiting));
+      setLine(askWords(answer, item.name, answer.shop.most_waiting, coinName));
     } catch (error) {
       const status = (error as { status?: unknown } | null)?.status;
       if (typeof status === 'number' && status >= 400 && status < 500 && status !== 401) keys.current.delete(id);

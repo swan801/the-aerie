@@ -66,6 +66,7 @@ function sealTheProcess(): () => void {
       delete process.env[key];
     }
   }
+  process.env.BURROW_FAMILY_CONFIG = import.meta.dir + '/../data/family.json';
   process.env.BURROW_TZ = 'America/Chicago';
   process.env.BURROW_DEMO_MODE = 'off';
   const realFetch = globalThis.fetch;
@@ -76,6 +77,7 @@ function sealTheProcess(): () => void {
   globalThis.fetch = refuseNetwork as unknown as typeof fetch;
   return () => {
     globalThis.fetch = realFetch;
+    delete process.env.BURROW_FAMILY_CONFIG;
     delete process.env.BURROW_TZ;
     delete process.env.BURROW_DEMO_MODE;
     for (const [key, value] of scrubbed) process.env[key] = value;
@@ -140,6 +142,8 @@ export const CORE_ROUTES: RouteProbe[] = [
   // and it carries the strictest-verdict gate over every module's private
   // media, so it belongs in the matrix. A placeholder id answers 404.
   { group: 'core', method: 'GET', path: '/api/media/:id', admin: false, scope: 'core:read', klass: 'token' },
+  { group: 'core', method: 'GET', path: '/api/me/messenger', admin: false, scope: '—', klass: 'token' },
+  { group: 'core', method: 'PUT', path: '/api/me/messenger', admin: false, scope: '—', klass: 'token' },
   { group: 'core', method: 'GET', path: '/api/me/activity', admin: false, scope: 'core:read', klass: 'token' },
   { group: 'core', method: 'GET', path: '/api/audit', admin: true, scope: 'core:read', klass: 'token' },
 ];

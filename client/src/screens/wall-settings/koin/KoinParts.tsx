@@ -1,3 +1,4 @@
+import { useBranding } from '../../../branding-context.tsx';
 /**
  * Pieces the Burrow Koin phone pages share (run ISA wall-kit F9;
  * approved mockup beats-9-parents.html): the page head with its way back, the
@@ -23,13 +24,14 @@ export function KoinHead({ title, sub, go }: { title: string; sub: string; go: (
 export type GirlNote = 'balance' | 'none';
 
 export function GirlPicker({ girls, picked, onPick, note }: { girls: KoinGirl[]; picked: string | null; onPick: (id: string) => void; note: GirlNote }) {
+  const { coinName } = useBranding();
   return (
     <div className="card koin-girls" role="group" aria-label="Pick a kid">
       {girls.map((girl) => (
         <button type="button" key={girl.id} className="btn btn-quiet koin-girl" aria-pressed={girl.id === picked} data-koin-girl={girl.id} onClick={() => onPick(girl.id)}>
           <span className="koin-ring" aria-hidden="true">{girl.name.slice(0, 1)}</span>
           <b>{girl.name}</b>
-          <span className="koin-girl-note">{!girl.earns ? 'not earning' : note === 'balance' ? koinWords(girl.balance) : 'earning'}</span>
+          <span className="koin-girl-note">{!girl.earns ? 'not earning' : note === 'balance' ? koinWords(girl.balance, coinName) : 'earning'}</span>
           {girl.id === picked ? <span className="koin-picked">picked</span> : null}
         </button>
       ))}
@@ -53,6 +55,7 @@ export function KoinWaiting({ problem, message, opening }: { problem: string; me
  * ever made from numbers the house may no longer hold.
  */
 export function useKoinFamily() {
+  const { coinName } = useBranding();
   const [family, setFamily] = useState<KoinFamily | null>(null);
   const [problem, setProblem] = useState('');
   const live = useRef(true);
@@ -66,11 +69,11 @@ export function useKoinFamily() {
       if (live.current && mine === reads.current) { loaded.current = true; setFamily(value); setProblem(''); }
     } catch (error) {
       if (!live.current || mine !== reads.current) return;
-      const words = error instanceof Error && error.message ? error.message : 'The Aerie did not answer.';
+      const words = error instanceof Error && error.message ? error.message : 'The server did not answer.';
       if (loaded.current) setFamily(null);
-      setProblem(loaded.current ? `${words} This page could not read the newest Koin, so it stopped. Go back and open it again.` : words);
+      setProblem(loaded.current ? `${words} This page could not read the newest ${coinName}, so it stopped. Go back and open it again.` : words);
     }
-  }, []);
+  }, [coinName]);
   useEffect(() => { live.current = true; void reload(); return () => { live.current = false; }; }, [reload]);
   return { family, problem, reload, setFamily };
 }

@@ -8,6 +8,7 @@ const inside = relative(join(repo, 'var'), root);
 if (!inside || inside.startsWith('..') || inside.startsWith('/')) throw new Error('Use a new directory under this worktree’s var');
 mkdirSync(root);
 for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+process.env.BURROW_FAMILY_CONFIG = import.meta.dir + '/../../data/family.json';
 Object.assign(process.env, { BURROW_TZ: 'America/Chicago', BURROW_MEDIA: join(root, 'media'), BURROW_NARRATION: join(root, 'narration'), BURROW_ANKI_MANIFEST: '' });
 const DateBase = Date;
 let at = DateBase.parse('2026-10-23T16:00:00Z');

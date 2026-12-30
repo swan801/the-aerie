@@ -329,13 +329,26 @@
   min-width: 0;
   align-items: baseline;
   gap: 3px;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.25;
+  padding: 3px 5px;
+  border-radius: var(--radius-sm);
+  color: var(--on-chip);
+  font-size: 13px;
+  line-height: 1.15;
 }
 
-.cal-chip[data-feed="family"] { color: var(--cal-family); }
-.cal-chip[data-feed="work"] { color: var(--cal-work); }
+.cal-chip[data-local="true"][data-event-type="homework"] { background-color: var(--cal-family); }
+.cal-chip[data-local="true"][data-event-type="school"] { background-color: var(--accent-2); }
+.cal-chip[data-local="true"][data-event-type="family"] { background-color: var(--accent); }
+.cal-chip[data-local="true"][data-event-type="appointment"] { background-color: var(--gold-ink); }
+.cal-chip[data-local="true"][data-event-type="doctor"] { background-color: var(--cal-doctor); }
+.cal-chip[data-local="true"][data-event-type="birthday"] { background-color: var(--accent-2); }
+.cal-chip[data-local="true"][data-event-type="other"] { background-color: var(--ink-2); }
+
+.cal-chip[data-local="false"][data-feed="family"] { background-color: var(--cal-family); }
+.cal-chip[data-local="false"][data-feed="work"] { background-color: var(--cal-work); }
+
+.cal-chip[data-feed="family"] .cal-chip-dot,
+.cal-chip[data-feed="work"] .cal-chip-dot { background-color: var(--on-chip); }
 
 .cal-chip-dot {
   width: 7px;
@@ -472,9 +485,33 @@
 
 .cal-detail-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--sp-3);
+}
+
+.cal-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.cal-detail-add {
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
+  touch-action: manipulation;
+  background-color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  color: var(--on-accent);
+  font-family: var(--display);
+  font-size: 13px;
+}
+
+.cal-detail-add:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
 }
 
 .cal-detail-head h2 {
@@ -793,3 +830,13 @@
     text-underline-offset: .2em;
   }
 }
+.calendar-event-editor{max-width:1120px;margin:0 auto;padding:24px}
+.calendar-event-card{max-width:760px;margin:24px auto;display:grid;gap:18px}
+.calendar-event-card h2{margin:0}
+.calendar-event-shared{margin:0;color:var(--ink-2)}
+.calendar-event-card input,.calendar-event-card select{max-width:none}
+.calendar-event-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.calendar-event-check{display:flex;align-items:center;gap:8px;color:var(--ink);letter-spacing:0;text-transform:none}
+.calendar-event-check input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.calendar-event-actions{display:flex;justify-content:flex-end;gap:12px}
+@media (max-width:700px){.calendar-event-editor{padding:12px}.calendar-event-grid{grid-template-columns:1fr}}

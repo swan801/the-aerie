@@ -1298,9 +1298,21 @@ details[open] > :is(.disclosure, .tk-summary)::after,
   z-index: 16;
   top: env(safe-area-inset-top);
   right: 16px;
-  width: 70px;
+  width: 44px;
 }
-.perch-touch .perch-trigger { min-height: 44px; padding: 2px 5px; }
+.perch-touch .perch-trigger {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.perch-touch .perch-trigger > span:last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .perch-touch .perch-popover {
   right: 0;
   left: auto;
@@ -7162,4 +7174,260 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
     opacity: var(--press-still);
     transition-property: none;
   }
+}
+
+
+/* The Aerie: personal messenger selection */
+
+.aerie-my-messenger {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.aerie-messenger-description {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.aerie-messenger-options {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.aerie-messenger-options legend {
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.aerie-messenger-default,
+.aerie-messenger-choice {
+  box-sizing: border-box;
+  border: 1px solid var(--ink-2);
+  border-radius: 12px;
+  background-color: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.aerie-messenger-default {
+  display: grid;
+  grid-template-columns: auto 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.aerie-messenger-detail {
+  display: block;
+  color: var(--ink-2);
+  margin-top: 4px;
+}
+
+.aerie-messenger-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(100px, 1fr));
+  gap: 10px;
+}
+
+.aerie-messenger-choice {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  min-width: 0;
+  min-height: 116px;
+  text-align: center;
+}
+
+.aerie-messenger-options input[type="radio"] {
+  appearance: auto;
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.aerie-messenger-default:has(input:checked),
+.aerie-messenger-choice:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  font-weight: 600;
+}
+
+.aerie-messenger-default:focus-within,
+.aerie-messenger-choice:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.aerie-messenger-options:disabled label {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.aerie-messenger-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 58px;
+}
+
+.aerie-messenger-art svg {
+  display: block;
+  width: 80px;
+  max-width: 100%;
+  height: 58px;
+}
+
+.aerie-messenger-personal-preview {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--ink-2);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.aerie-messenger-personal-preview p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.aerie-messenger-preview-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 130px;
+}
+
+.aerie-messenger-preview-art svg {
+  display: block;
+  width: 200px;
+  max-width: 100%;
+  height: 130px;
+}
+
+.aerie-my-messenger > button {
+  width: 100%;
+  min-height: 48px;
+}
+
+.aerie-messenger-status {
+  min-height: 24px;
+  text-align: center;
+}
+
+.aerie-messenger-status p {
+  margin: 0;
+}
+
+@media (max-width: 380px) {
+  .aerie-messenger-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .aerie-messenger-default {
+    grid-template-columns: auto 52px minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+
+
+/* The Aerie: messenger selection refinements */
+
+.aerie-messenger-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.aerie-messenger-saved {
+  padding: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.aerie-messenger-saved span {
+  color: var(--accent);
+  font-size: 20px;
+  margin-right: 6px;
+}
+
+@media (max-width: 900px) {
+  .aerie-messenger-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .aerie-messenger-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+/* The Aerie: direct personal profile shortcut. */
+.side-who {
+  flex-wrap: wrap;
+}
+
+.side-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--on-bg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.side-profile .side-name,
+.side-profile-label {
+  display: block;
+}
+
+.side-profile-label {
+  margin-top: 3px;
+  color: var(--on-bg-3);
+  font-size: 12px;
+}
+
+.side-profile:hover .side-name,
+.side-profile:hover .side-profile-label {
+  color: var(--on-accent);
+}
+
+.side-profile:focus-visible {
+  outline: 2px solid var(--on-accent);
+  outline-offset: 3px;
+}
+
+/* Mobile account control */
+.family-more-signout {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
 }

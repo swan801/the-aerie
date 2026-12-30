@@ -1,3 +1,4 @@
+import { isPostBird } from '../branding.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { openDb, defaultDbPath, type DB } from './db.ts';
@@ -75,6 +76,7 @@ export type SeedUser = {
   called?: string;
   pin?: string;
   earnsKoin?: boolean;
+  homeworkManager?: boolean;
 };
 
 export type FamilyConfig = HouseBranding & {
@@ -94,7 +96,8 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
     dailyTitle: brandText(raw.dailyTitle, DEFAULT_BRANDING.dailyTitle),
     coinName: brandText(raw.coinName, DEFAULT_BRANDING.coinName),
     postName: brandText(raw.postName, DEFAULT_BRANDING.postName),
-    postBird: raw.postBird === 'owl' ? 'owl' : DEFAULT_BRANDING.postBird,
+    postBird: isPostBird(raw.postBird)
+      ? raw.postBird : DEFAULT_BRANDING.postBird,
     studyUnits: readStudyUnits(raw.studyUnits),
     members: (raw.members ?? []).map((m, idx) => {
       const pronoun = normalizePronoun(m.pronoun);
@@ -112,6 +115,7 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
         ...(m.called ? { called: m.called } : {}),
         ...(m.pin ? { pin: m.pin } : {}),
         ...(m.earnsKoin !== undefined ? { earnsKoin: m.earnsKoin } : {}),
+        ...(m.homeworkManager !== undefined ? { homeworkManager: m.homeworkManager } : {}),
       };
     }),
     zones: raw.zones ?? [],
@@ -172,8 +176,8 @@ export function readBranding(configPath?: string): HouseBranding {
     dailyTitle: process.env.BURROW_DAILY_TITLE?.trim() || cfg.dailyTitle,
     coinName: process.env.BURROW_COIN_NAME?.trim() || cfg.coinName,
     postName: process.env.BURROW_POST_NAME?.trim() || cfg.postName,
-    postBird: process.env.BURROW_POST_BIRD === 'owl' ? 'owl'
-      : process.env.BURROW_POST_BIRD === 'swan' ? 'swan' : cfg.postBird,
+    postBird: isPostBird(process.env.BURROW_POST_BIRD)
+      ? process.env.BURROW_POST_BIRD : cfg.postBird,
   };
 }
 
@@ -191,8 +195,8 @@ export function userId(name: string): string {
  * Bootstrap people once. Existing rows now belong to the Keeper's Desk: edits
  * to FAMILY deliberately no longer propagate into a database after creation.
  */
-export function seedUsers(db: DB): void {
-  const members = readFamilyConfig().members;
+export function seedUsers(db: DB, config = readFamilyConfig()): void {
+  const members = config.members;
   // Older schemas (rehearsed by the migration tests) predate core 012's words.
   const words = db
     .query<{ name: string }, []>('PRAGMA table_info(users)')
@@ -200,8 +204,8 @@ export function seedUsers(db: DB): void {
     .some((column) => column.name === 'called');
   for (const u of members) {
     const created = db.query(
-      `INSERT INTO users (id, slug, username, name, role, auth_kind, secret_hash, glyph, birthday, blurb, sort, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
+      `INSERT INTO users (id, slug, username, name, role, auth_kind, secret_hash, glyph, birthday, blurb, sort, created_at, homework_manager)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO NOTHING`,
     ).run(
       userId(u.name),
@@ -215,6 +219,7 @@ export function seedUsers(db: DB): void {
       u.blurb,
       u.sort,
       now(),
+      Number(u.homeworkManager === true),
     ).changes;
     // Only on the bootstrap insert, so a Keeper's later edit is never undone.
     const pronoun = normalizePronoun(u.pronoun);

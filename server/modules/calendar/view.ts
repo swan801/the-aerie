@@ -1,3 +1,4 @@
+import { nameFor } from '../../lib/guests.ts';
 /**
  * Rows in, contract out.
  *
@@ -27,6 +28,7 @@ import type {
   CalendarFeedId,
   CalendarRange,
   CalendarState,
+  CalendarEventType,
 } from './types.ts';
 
 /** Two months either side is the most a range request may ask for. */
@@ -39,6 +41,11 @@ type EventRecord = {
   feed_id: CalendarFeedId;
   title: string;
   location: string | null;
+  event_type?: CalendarEventType;
+  audience_id?: string | null;
+  audience_name?: string | null;
+  local?: number;
+  shared?: number;
   all_day: number;
   start_at: number | null;
   end_at: number | null;
@@ -47,14 +54,14 @@ type EventRecord = {
 };
 
 const EVENT_COLUMNS =
-  'id, feed_id, title, location, all_day, start_at, end_at, start_date, end_date';
+  "id, feed_id, title, location, 'family' AS event_type, NULL AS audience_id, NULL AS audience_name, all_day, start_at, end_at, start_date, end_date";
 
 /** One stored row as the contract's event, with its local days worked out. */
 export function toEvent(row: EventRecord, zone = tz()): CalendarEvent {
   if (row.all_day === 1) {
     const startDate = row.start_date!;
     const endDate = row.end_date!;
-    return {
+    const event: CalendarEvent = {
       id: row.id,
       feed: row.feed_id,
       title: row.title,
@@ -68,10 +75,13 @@ export function toEvent(row: EventRecord, zone = tz()): CalendarEvent {
       start_label: null,
       end_label: null,
     };
+    return row.local === 1
+      ? { ...event, event_type: row.event_type ?? 'family', audience: row.audience_id && row.audience_name ? { id: row.audience_id, name: row.audience_name } : null, shared: row.shared !== 0, local: true }
+      : event;
   }
   const startAt = row.start_at!;
   const endAt = row.end_at!;
-  return {
+  const event: CalendarEvent = {
     id: row.id,
     feed: row.feed_id,
     title: row.title,
@@ -85,6 +95,9 @@ export function toEvent(row: EventRecord, zone = tz()): CalendarEvent {
     start_label: clockLabel(startAt, zone),
     end_label: clockLabel(endAt, zone),
   };
+  return row.local === 1
+    ? { ...event, event_type: row.event_type ?? 'family', audience: row.audience_id && row.audience_name ? { id: row.audience_id, name: row.audience_name } : null, shared: row.shared !== 0, local: true }
+    : event;
 }
 
 /** All-day banners first, then by start; ties broken by title then id so the order never wobbles. */
@@ -139,6 +152,23 @@ export function eventsBetween(db: DB, from: string, to: string, zone = tz(), vie
            OR (all_day = 1 AND start_date < ? AND end_date > ?)`,
     )
     .all(toMsExclusive, fromMs, toExclusiveDate, from);
+
+  // guests: filtered by helper: audience names pass through nameFor below
+  const localRows = db.query<EventRecord, [number, number, string, string, string]>(
+    `SELECT 'family:' || e.id AS id, 'family' AS feed_id, e.title, NULL AS location,
+            e.event_type, e.audience_id, u.name AS audience_name, 1 AS local, e.shared,
+            e.all_day,
+            e.start_at, e.end_at, e.start_date, e.end_date
+       FROM calendar_local_events e
+       LEFT JOIN users u ON u.id = e.audience_id AND u.role <> 'guest'
+      WHERE ((all_day = 0 AND start_at < ? AND (end_at > ? OR end_at = start_at))
+         OR (all_day = 1 AND start_date < ? AND end_date > ?))
+        AND (e.shared = 1 OR e.created_by = ?)`,
+  ).all(toMsExclusive, fromMs, toExclusiveDate, from, viewerId ?? '\u0000');
+  for (const row of localRows) {
+    if (row.audience_id && row.audience_name) row.audience_name = nameFor(db, row.audience_id, row.audience_name, viewerId);
+  }
+  rows = [...rows, ...localRows];
 
   if (rows.length === 0 && isCalendarDemo(db)) {
     rows = demoCalendarEventRecords(Date.now(), zone) as EventRecord[];

@@ -17,6 +17,8 @@ export type CalendarFeedState =
   | 'disconnected'
   | 'paused';
 
+export type CalendarEventType = 'family' | 'homework' | 'school' | 'appointment' | 'doctor' | 'birthday' | 'other';
+
 export type CalendarFeed = {
   id: CalendarFeedId;
   /** 'Family' for the family feed; the bound person's label for work, e.g. 'Dad · work'. */
@@ -37,6 +39,10 @@ export type CalendarEvent = {
   id: string;
   feed: CalendarFeedId;
   title: string;
+  event_type?: CalendarEventType;
+  audience?: { id: string; name: string } | null;
+  shared?: boolean;
+  local?: boolean;
   location: string | null;
   all_day: boolean;
   /** ISO instants for timed events; null for all-day. */

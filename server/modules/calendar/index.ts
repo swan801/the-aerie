@@ -33,9 +33,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { audit } from '../../audit.ts';
-import { actorPerson } from '../../actor.ts';
+import { refusePatHouseToken } from '../../lib/pat.ts';
+import { actorPerson, getUser } from '../../actor.ts';
 import type { DB } from '../../db.ts';
-import { badRequest, notFound } from '../../lib/http.ts';
+import { badRequest, forbidden, notFound } from '../../lib/http.ts';
 import { laneFiles, laneList, unclaimedFiles, withLaneFields } from '../../lib/lane-seams.ts';
 import type { TextNormalization } from '../../lib/text.ts';
 import type { BurrowModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../../module.ts';
@@ -44,7 +45,8 @@ import * as wallEvents from './wall-events.ts';
 import * as wallWrite from './write/index.ts';
 import { ensureFeeds, feedRow, viewFeed } from './feeds.ts';
 import { startCalendar, syncFeed } from './sync.ts';
-import { dayOf, daySpan, tz } from './time.ts';
+import { dayOf, daySpan, shiftDay, tz } from './time.ts';
+import { rid } from '../../lib/ids.ts';
 import { FEED_IDS, type CalendarFeed, type CalendarFeedId } from './types.ts';
 import {
   MAX_RANGE_DAYS,
@@ -67,7 +69,9 @@ import {
   wallCalendarVisibility, WALL_CALENDAR_VISIBILITY_FILE, WALL_CALENDAR_VISIBILITY_MIGRATION,
 } from './wall-calendar-visibility.ts';
 import { demoCalendarEventRecords, isCalendarDemo } from '../../demo/index.ts';
-import type { CalendarEvent } from './types.ts';
+import type { CalendarEvent, CalendarEventType } from './types.ts';
+
+const LOCAL_EVENTS_FILE = 'calendar/local-events.json';
 
 export { STALE_AFTER_MS } from './feeds.ts';
 export { MAX_RANGE_DAYS } from './view.ts';
@@ -116,6 +120,130 @@ function rangeHandler(ctx: Ctx) {
     throw badRequest(`that is ${span} days; ask for ${MAX_RANGE_DAYS} or fewer`);
   }
   return mergeDemoEvents(ctx.db, rangeView(ctx.db, from, to, at, actorPerson(ctx.actor)), from, to, at);
+}
+
+function canAddLocalEvent(ctx: Ctx): string {
+  if (ctx.actor.kind !== 'user') throw forbidden('sign in to add a family event');
+  const user = getUser(ctx.db, ctx.actor.user.id);
+  if (!user || user.disabled_at || user.role === 'guest' || (user.role !== 'admin' && !user.homework_manager)) throw forbidden('family event editing is not enabled for this person');
+  return user.id;
+}
+
+const EVENT_TYPES = new Set<CalendarEventType>(['family', 'homework', 'school', 'appointment', 'doctor', 'birthday', 'other']);
+
+function localEventType(value: unknown): CalendarEventType {
+  if (typeof value !== 'string' || !EVENT_TYPES.has(value as CalendarEventType)) throw badRequest('event type is not valid');
+  return value as CalendarEventType;
+}
+
+function localEventAudience(ctx: Ctx, value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value !== 'string') throw badRequest('event audience is not valid');
+  // guests: already filters guests: only active family members can be an audience
+  const person = ctx.db.query<{ id: string }, [string]>(
+    "SELECT id FROM users WHERE id = ? AND role <> 'guest' AND disabled_at IS NULL",
+  ).get(value);
+  if (!person) throw badRequest('event audience is not a household member');
+  return person.id;
+}
+
+function localEventShared(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (typeof value !== 'boolean') throw badRequest('event sharing is not valid');
+  return value;
+}
+
+function localEventId(ctx: Ctx): string {
+  const id = ctx.params.id ?? '';
+  if (!/^[a-z0-9_-]+$/.test(id)) throw notFound('no such family event');
+  return id;
+}
+
+function localEventRow(ctx: Ctx) {
+  const row = ctx.db.query<{ id: string; title: string; event_type: CalendarEventType; audience_id: string | null; shared: number; all_day: number; start_at: number | null; end_at: number | null; start_date: string | null; end_date: string | null }, [string, string | null]>(
+    'SELECT id, title, event_type, audience_id, shared, all_day, start_at, end_at, start_date, end_date FROM calendar_local_events WHERE id = ? AND (shared = 1 OR created_by = ?)',
+  ).get(localEventId(ctx), actorPerson(ctx.actor));
+  if (!row) throw notFound('no such family event');
+  return {
+    id: row.id,
+    title: row.title,
+    event_type: row.event_type,
+    audience_id: row.audience_id,
+    shared: row.shared === 1,
+    all_day: row.all_day === 1,
+    start_date: row.start_date,
+    start: row.start_at === null ? undefined : new Date(row.start_at).toISOString(),
+    end: row.end_at === null ? undefined : new Date(row.end_at).toISOString(),
+  };
+}
+
+async function editLocalEvent(ctx: Ctx) {
+  refusePatHouseToken(ctx);
+  canAddLocalEvent(ctx);
+  const body = await ctx.body();
+  canAddLocalEvent(ctx);
+  const { id } = localEventRow(ctx);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('an event is required');
+  const input = body as Record<string, unknown>;
+  const title = typeof input.title === 'string' ? input.title.trim() : '';
+  if (!title || title.length > 120) throw badRequest('event title is required (up to 120 characters)');
+  const eventType = localEventType(input.event_type ?? 'family');
+  const audienceId = localEventAudience(ctx, input.audience_id);
+  const shared = localEventShared(input.shared);
+  const allDay = input.all_day === true;
+  if (allDay) {
+    const startDate = validDay(input.start_date, 'date');
+    ctx.db.query('UPDATE calendar_local_events SET title = ?, event_type = ?, audience_id = ?, shared = ?, all_day = 1, start_at = NULL, end_at = NULL, start_date = ?, end_date = ? WHERE id = ?')
+      .run(title, eventType, audienceId, shared ? 1 : 0, startDate, shiftDay(startDate, 1), id);
+  } else {
+    if (typeof input.start !== 'string' || typeof input.end !== 'string') throw badRequest('start and end are required');
+    const start = Date.parse(input.start), end = Date.parse(input.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw badRequest('event times are not valid');
+    ctx.db.query('UPDATE calendar_local_events SET title = ?, event_type = ?, audience_id = ?, shared = ?, all_day = 0, start_at = ?, end_at = ?, start_date = NULL, end_date = NULL WHERE id = ?')
+      .run(title, eventType, audienceId, shared ? 1 : 0, start, end, id);
+  }
+  audit(ctx.db, ctx.actor, 'calendar.local.edit', id, { all_day: allDay });
+  return { id: `family:${id}`, ok: true };
+}
+
+function removeLocalEvent(ctx: Ctx) {
+  refusePatHouseToken(ctx);
+  canAddLocalEvent(ctx);
+  const { id } = localEventRow(ctx);
+  const result = ctx.db.query('DELETE FROM calendar_local_events WHERE id = ?').run(id);
+  if (!result.changes) throw notFound('no such family event');
+  audit(ctx.db, ctx.actor, 'calendar.local.remove', id, {});
+  return { ok: true };
+}
+
+async function addLocalEvent(ctx: Ctx) {
+  refusePatHouseToken(ctx);
+  canAddLocalEvent(ctx);
+  const body = await ctx.body();
+  const createdBy = canAddLocalEvent(ctx);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('an event is required');
+  const input = body as Record<string, unknown>;
+  const title = typeof input.title === 'string' ? input.title.trim() : '';
+  if (!title || title.length > 120) throw badRequest('event title is required (up to 120 characters)');
+  const eventType = localEventType(input.event_type ?? 'family');
+  const audienceId = localEventAudience(ctx, input.audience_id);
+  const shared = localEventShared(input.shared);
+  const allDay = input.all_day === true;
+  const id = rid('local');
+  if (allDay) {
+    const startDate = validDay(input.start_date, 'date');
+    const endDate = shiftDay(startDate, 1);
+    ctx.db.query('INSERT INTO calendar_local_events (id,title,event_type,audience_id,shared,all_day,start_date,end_date,created_by,created_at) VALUES (?,?,?,?,?,1,?,?,?,?)')
+      .run(id, title, eventType, audienceId, shared ? 1 : 0, startDate, endDate, createdBy, new Date().toISOString());
+  } else {
+    if (typeof input.start !== 'string' || typeof input.end !== 'string') throw badRequest('start and end are required');
+    const start = Date.parse(input.start), end = Date.parse(input.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw badRequest('event times are not valid');
+    ctx.db.query('INSERT INTO calendar_local_events (id,title,event_type,audience_id,shared,all_day,start_at,end_at,created_by,created_at) VALUES (?,?,?,?,?,0,?,?,?,?)')
+      .run(id, title, eventType, audienceId, shared ? 1 : 0, start, end, createdBy, new Date().toISOString());
+  }
+  audit(ctx.db, ctx.actor, 'calendar.local.add', id, { all_day: allDay });
+  return { id: `family:${id}`, ok: true };
 }
 
 /**
@@ -209,7 +337,12 @@ function panelFor(ctx: ViewCtx) {
  * a house with none of those rows writes none, so no `calendar/` folder.
  */
 function exportCalendar(db: DB, text?: TextNormalization): ExportFile[] {
+  // guests: export/restore/migration: durable event references use canonical account names
+  const events = db.query<{ id: string; title: string; all_day: number; start_at: number | null; end_at: number | null; start_date: string | null; end_date: string | null; created_by: string; created_at: string; event_type: CalendarEventType; audience_id: string | null; shared: number; creator_name: string; audience_name: string | null }, []>(
+    'SELECT e.*, creator.name AS creator_name, audience.name AS audience_name FROM calendar_local_events e JOIN users creator ON creator.id = e.created_by LEFT JOIN users audience ON audience.id = e.audience_id ORDER BY e.id',
+  ).all().map(({ creator_name, audience_name, ...event }) => ({ ...event, created_by: creator_name, audience_id: audience_name }));
   return [
+    ...(events.length ? [{ path: LOCAL_EVENTS_FILE, content: `${JSON.stringify({ version: 1, events })}\n` }] : []),
     ...(wallEvents.READY ? wallEvents.exportWallEvents(db, text) : []),
     ...(countdowns.READY ? countdowns.exportCountdowns(db, text) : []),
     ...exportWallCalendarVisibility(db),
@@ -221,15 +354,29 @@ function exportCalendar(db: DB, text?: TextNormalization): ExportFile[] {
  * inside one transaction, and a file no lane names is refused.
  */
 function restoreCalendar(db: DB, files: readonly ExportFile[], people: RestorePeople, text: TextNormalization): void {
+  const local = files.find(({ path }) => path === LOCAL_EVENTS_FILE);
   const events = laneFiles(files, wallEvents, wallEvents.FILES);
   const counts = laneFiles(files, countdowns, countdowns.FILES);
   const visibility = files.filter(({ path }) => path === WALL_CALENDAR_VISIBILITY_FILE);
-  const unknown = unclaimedFiles(files, [events, counts, visibility]);
+  const unknown = unclaimedFiles(files, [events, counts, visibility, local ? [local] : []]);
   if (unknown.length) throw new Error(`calendar export holds files no reader knows: ${unknown.map(({ path }) => path).join(', ')}`);
   db.transaction(() => {
     if (wallEvents.READY) wallEvents.restoreWallEvents(db, events, people, text);
     if (countdowns.READY) countdowns.restoreCountdowns(db, counts, people, text);
     restoreWallCalendarVisibility(db, visibility);
+    if (local) {
+      if (typeof local.content !== 'string') throw new Error(`${LOCAL_EVENTS_FILE} is not a plain file`);
+      const parsed = JSON.parse(local.content) as { version?: number; events?: Array<Record<string, unknown>> };
+      if (parsed.version !== 1 || !Array.isArray(parsed.events)) throw new Error(`${LOCAL_EVENTS_FILE} is malformed`);
+      for (const event of parsed.events) {
+        const by = people.byName(event.created_by);
+        if (!by || typeof event.id !== 'string' || typeof event.title !== 'string') throw new Error(`${LOCAL_EVENTS_FILE} names an unknown person or event`);
+        const eventType = EVENT_TYPES.has(event.event_type as CalendarEventType) ? event.event_type as CalendarEventType : 'family';
+        const audienceId = typeof event.audience_id === 'string' ? people.byName(event.audience_id) ?? null : null;
+        db.query('INSERT OR REPLACE INTO calendar_local_events (id,title,event_type,audience_id,shared,all_day,start_at,end_at,start_date,end_date,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+          .run(event.id, event.title, eventType, audienceId, event.shared === false || Number(event.shared) === 0 ? 0 : 1, Number(event.all_day), event.start_at == null ? null : Number(event.start_at), event.end_at == null ? null : Number(event.end_at), typeof event.start_date === 'string' ? event.start_date : null, typeof event.end_date === 'string' ? event.end_date : null, by, typeof event.created_at === 'string' ? event.created_at : new Date().toISOString());
+      }
+    }
   })();
 }
 
@@ -242,6 +389,24 @@ export const calendar: BurrowModule = {
       name: 'calendar/001_schema.sql',
       sql: readFileSync(join(import.meta.dir, 'schema.sql'), 'utf8'),
     },
+    {
+      // Keep the original dependency order. Slot 002 belongs to wall events.
+      name: 'calendar/007_local_events.sql',
+      previousName: 'calendar/002_local_events.sql',
+      sql: readFileSync(join(import.meta.dir, 'local-events.sql'), 'utf8'),
+    },
+    {
+      name: 'calendar/004_local_event_metadata.sql',
+      sql: readFileSync(join(import.meta.dir, '004_local_event_metadata.sql'), 'utf8'),
+    },
+    {
+      name: 'calendar/005_local_event_sharing.sql',
+      sql: readFileSync(join(import.meta.dir, '005_local_event_sharing.sql'), 'utf8'),
+    },
+    {
+      name: 'calendar/006_doctor_event_type.sql',
+      sql: readFileSync(join(import.meta.dir, '006_doctor_event_type.sql'), 'utf8'),
+    },
     ...laneList(wallEvents, wallEvents.MIGRATIONS),
     ...laneList(countdowns, countdowns.MIGRATIONS),
     WALL_CALENDAR_VISIBILITY_MIGRATION,
@@ -250,6 +415,10 @@ export const calendar: BurrowModule = {
   routes: [
     { method: 'GET', path: '/state', scope: 'calendar:read', handler: (ctx) => stateView(ctx.db, nowMs(), { viewerId: actorPerson(ctx.actor) }) },
     { method: 'GET', path: '/events', scope: 'calendar:read', handler: rangeHandler },
+    { method: 'POST', path: '/local-events', scope: 'calendar:write', handler: addLocalEvent },
+    { method: 'GET', path: '/local-events/:id', scope: 'calendar:read', handler: (ctx) => localEventRow(ctx) },
+    { method: 'PATCH', path: '/local-events/:id', scope: 'calendar:write', handler: editLocalEvent },
+    { method: 'DELETE', path: '/local-events/:id', scope: 'calendar:write', handler: removeLocalEvent },
     { method: 'GET', path: '/today', scope: 'calendar:read', handler: (ctx) => {
       const at = nowMs();
       const day = dayOf(at, tz());
