@@ -68,13 +68,14 @@ export function navLabel(item: Pick<NavItem, 'href' | 'label'>): string {
 }
 
 /**
- * THE PHONE BAR: four places and More — five slots.
+ * THE PHONE BAR: five shortcuts, with the full menu in the header.
  */
-export const MOBILE_PINNED_HREFS = ['/', '/remembrall', '/tasks', '/owlery'] as const;
+export const MOBILE_PINNED_HREFS = ['/', '/calendar', '/remembrall', '/tasks', '/owlery'] as const;
 
 /** One short word each, so no label is cut short on a 320px phone. */
 export const BAR_LABELS: Record<(typeof MOBILE_PINNED_HREFS)[number], string> = {
   '/': 'Today',
+  '/calendar': 'Calendar',
   '/remembrall': 'Anki',
   '/tasks': 'Tasks',
   '/owlery': 'Letters',

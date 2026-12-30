@@ -89,6 +89,7 @@ export type WellnessDay = {
 
 /** The complete `/api/people` row; session and picker people are intentionally smaller. */
 export type FamilyPerson = Person & {
+  disabled_at?: string | null;
   slug: string;
   birthday: string | null;
   blurb: string | null;

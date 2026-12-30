@@ -1,3 +1,4 @@
+import { houseDateTime, moveEvent } from '../client/src/screens/CalendarEventEditor.tsx';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -553,14 +554,15 @@ describe("The Calendar — the Keeper's desk", () => {
 });
 
 describe('The Calendar leaves the rest of the Burrow alone', () => {
-  test('the five phone bar slots are the approved ones, and the Calendar is not among them', () => {
+  test('the five phone bar slots are the approved ones, including Calendar', () => {
     expect(MOBILE_PINNED_HREFS).toEqual([
       '/',
+      '/calendar',
       '/remembrall',
       '/tasks',
       '/owlery',
     ]);
-    expect(MOBILE_PINNED_HREFS).not.toContain('/calendar');
+    expect(MOBILE_PINNED_HREFS).toContain('/calendar');
   });
 
   test('every machine-readable name the client owns is `calendar`', () => {
@@ -615,4 +617,29 @@ describe('day sheet on a phone — the page holds still and nothing hides under 
     expect(rule!).not.toMatch(/bottom:\s*0\b/);
     expect(rule!).toMatch(/max-height:\s*calc\(100dvh[^;]*env\(safe-area-inset-bottom\)\)\s*;/);
   });
+});
+
+test('calendar form uses house time and retains the length of overnight appointments', () => {
+  expect(houseDateTime('2026-12-30T15:00:00Z', 'America/Chicago')).toBe('2026-12-30T09:00');
+  expect(houseDateTime('2026-07-02T05:30:00Z', 'America/Chicago')).toBe('2026-07-02T00:30');
+  expect(moveEvent('2026-12-31', '2026-10-01T23:45', '2026-10-02T01:15', '')).toEqual({
+    start: '2026-12-31T23:45', end: '2027-01-01T01:15',
+  });
+});
+
+test('Today, Week and Month only offer changes to editors and only for local events', () => {
+  const day = '2026-11-05';
+  const local = { ...EVENTS[0]!, id: 'family:fixture', local: true, days: [day] };
+  for (const view of ['today', 'week', 'month'] as const) {
+    for (const canAdd of [false, true]) {
+      const html = renderToStaticMarkup(createElement(CalendarView, {
+        cursor: { year: 2026, month: 10 }, today: day, selected: view === 'today' ? null : day,
+        range: { ...RANGE, events: [...EVENTS, local] }, reachable: true, now: NOW,
+        view, canAdd, keeper: false, onMonth: NOOP, onOpenDay: NOOP, onCloseDay: NOOP,
+        onKeeper: NOOP, onNew: NOOP, onEdit: NOOP,
+      }));
+      expect(html.match(/class="cal-detail-add"/g) ?? []).toHaveLength(canAdd ? 1 : 0);
+      expect(html.match(/class="cal-detail-edit"/g) ?? []).toHaveLength(canAdd ? 1 : 0);
+    }
+  }
 });

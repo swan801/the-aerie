@@ -497,9 +497,10 @@ export function CalendarView({
   onOpenDay,
   onCloseDay,
   onKeeper,
-  onNew = onKeeper,
-  onEdit,
+  onNew,
+  onEdit: editEvent,
 }: CalendarViewProps) {
+  const onEdit = canAdd ? editEvent : undefined;
   const feeds = range?.feeds ?? [];
   const grid = monthGrid(cursor);
   const sevenDays = weekGrid(week);
@@ -560,7 +561,7 @@ export function CalendarView({
         </div>
 
         {view === 'today' ? (
-        <DayDetail day={today} events={byDay.get(today) ?? []} feeds={feeds} onEdit={onEdit} />
+        <DayDetail day={today} events={byDay.get(today) ?? []} feeds={feeds} onEdit={onEdit} onNew={canAdd ? onNew : undefined} />
         ) : <>
         {view === 'month' ? (
           <div className="cal-monthbar">
@@ -710,6 +711,10 @@ export function CalendarView({
   );
 }
 
+export function canManageCalendar(me: Person): boolean {
+  return me.role === 'admin' || (me.role === 'member' && !!me.homework_manager);
+}
+
 export function Calendar({ me, go }: { me: Person; go: (href: string) => void }) {
   const [cursor, setCursor] = useState<MonthCursor>(() => monthOf(todayIn(null)));
   const [view, setView] = useState<CalendarViewMode>(() => readCalendarView());
@@ -769,7 +774,7 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
       reachable={reachable}
       now={new Date()}
       keeper={me.role === 'admin'}
-      canAdd={me.role === 'admin' || !!me.homework_manager}
+      canAdd={canManageCalendar(me)}
       view={view}
       week={week}
       onMonth={(delta) => {
@@ -803,7 +808,7 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
       onOpenDay={(day) => setSelected((current) => (current === day ? null : day))}
       onCloseDay={() => setSelected(null)}
       onKeeper={() => go('/calendar/keeper')}
-      onNew={() => go(`/calendar/new?date=${encodeURIComponent(selected ?? '')}`)}
+      onNew={() => go(`/calendar/new?date=${encodeURIComponent(selected ?? today)}`)}
       onEdit={(eventId) => go(`/calendar/edit/${encodeURIComponent(eventId)}`)}
     />
   );

@@ -227,6 +227,7 @@ describe('Phase 7 Grocery family surface', () => {
   test('the phone bar is the approved five slots, and Groceries are not on it', () => {
     expect(MOBILE_PINNED_HREFS).toEqual([
       '/',
+      '/calendar',
       '/remembrall',
       '/tasks',
       '/owlery',

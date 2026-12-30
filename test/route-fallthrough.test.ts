@@ -19,8 +19,8 @@ const bar = (path: string) => renderToStaticMarkup(createElement(MobileNavigatio
 const current = (html: string) => [...html.matchAll(/<(?:a|button) ([^>]*)>(?:(?!<\/a>|<\/button>).)*?<span class="nm">([^<]*)<\/span>/gs)]
   .filter((m) => /aria-current="page"|data-active="true"/.test(m[1]!)).map((m) => m[2]);
 
-test('the bar marks More for a parents-only path and Today for "/", so the seam must land on "/"', () => {
-  expect(current(bar('/calendar/keeper'))).toEqual(['More']);
+test('the bar marks Calendar for its keeper path and Today for "/", so the seam must land on "/"', () => {
+  expect(current(bar('/calendar/keeper'))).toEqual(['Calendar']);
   expect(current(bar('/'))).toEqual(['Today']);
 });
 

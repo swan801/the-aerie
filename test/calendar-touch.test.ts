@@ -68,7 +68,7 @@ const LABEL_RULES = [
 ] as const;
 
 describe('The Calendar on glass', () => {
-  test('the phone bar has four pinned destinations and five rendered slots, none of them the Calendar', () => {
+  test('the phone bar has five pinned destinations including Calendar', () => {
     const html = renderToStaticMarkup(
       createElement(MobileNavigation, {
         nav: NAV,
@@ -83,16 +83,16 @@ describe('The Calendar on glass', () => {
     expect(html.length).toBeGreaterThan(0);
     expect(MOBILE_PINNED_HREFS).toEqual([
       '/',
+      '/calendar',
       '/remembrall',
       '/tasks',
       '/owlery',
     ]);
-    expect(MOBILE_PINNED_HREFS).not.toContain('/calendar');
-    // Five slots since 2026-09-26: four pinned plus More, the same for everyone.
+    expect(MOBILE_PINNED_HREFS).toContain('/calendar');
     expect(html.match(/class="family-mobile-nav-item/g) ?? []).toHaveLength(5);
-    expect(html).not.toContain('href="/calendar" class="family-mobile-nav-item');
+    expect(html).toContain('href="/calendar" class="family-mobile-nav-item');
     // The Calendar is reached from the sheet, where the server's nav puts it.
-    expect(mobileNavigationModel(NAV).sheetOnly.map(({ href }) => href)).toContain('/calendar');
+    expect(mobileNavigationModel(NAV).sheetOnly.map(({ href }) => href)).not.toContain('/calendar');
     expect(mobileNavigationModel(NAV).sheet.map(({ href }) => href)).toContain('/calendar');
   });
 

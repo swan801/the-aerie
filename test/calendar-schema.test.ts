@@ -674,3 +674,41 @@ test('reopening a development calendar respects the previous local migration nam
     reopened.close();
   }
 });
+
+test('household times and audience survive edits without publishing a private appointment', async () => {
+  const app = freshApp();
+  const oldZone = process.env.BURROW_TZ;
+  process.env.BURROW_TZ = 'America/Chicago';
+  try {
+    const owner = sessionFor(app, 'Alex');
+    const member = sessionFor(app, 'Nora');
+    const call = (cookie: string, method: string, suffix: string, body?: object) =>
+      app.fetch(new Request('http://burrow.local/api/m/calendar/local-events' + suffix, {
+        method, headers: { cookie, host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json' },
+        body: body && JSON.stringify(body),
+      }));
+    const event = { title: 'Checkup', event_type: 'doctor', audience_id: userId('Nora'),
+      all_day: false, start: '2026-12-30T09:00', end: '2026-12-30T10:00' };
+    const add = await call(owner, 'POST', '', { ...event, shared: false });
+    expect(add.status).toBe(200);
+    const suffix = '/' + ((await add.json()) as {id:string}).id.slice('family:'.length);
+    expect(await (await call(owner, 'GET', suffix)).json()).toMatchObject({
+      start: '2026-12-30T15:00:00.000Z', end: '2026-12-30T16:00:00.000Z', audience_id: userId('Nora'),
+    });
+    expect((await call(owner, 'PATCH', suffix, event)).status).toBe(200);
+    expect((await call(member, 'GET', suffix)).status).toBe(404);
+    for (const start of ['2026-03-08T02:30', '2026-02-30T09:00', '2026-12-30T11:00']) {
+      expect((await call(owner, 'PATCH', suffix, { ...event, start })).status).toBe(400);
+    }
+    expect((await call(owner, 'PATCH', suffix, { ...event, shared: true,
+      start: '2026-07-01T23:30', end: '2026-07-02T00:30' })).status).toBe(200);
+    expect(await (await call(member, 'GET', suffix)).json()).toMatchObject({
+      start: '2026-07-02T04:30:00.000Z', end: '2026-07-02T05:30:00.000Z',
+    });
+    expect((await call(member, 'DELETE', suffix)).status).toBe(403);
+  } finally {
+    if (oldZone === undefined) delete process.env.BURROW_TZ;
+    else process.env.BURROW_TZ = oldZone;
+    app.db.close();
+  }
+});

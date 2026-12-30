@@ -1,7 +1,7 @@
 /* Phase 12 family-shell additions. Every colour resolves through Burrow tokens.
 
    The phone bar (2026-09-26 redesign) paints the deeper --bg-2 ground, so it
-   takes the --on-* scale. Four places and More, one short word each. */
+   takes the --on-* scale. Five shortcuts and a separate menu above. */
 
 @media (max-width: 1099px) {
   .family-mobile-nav {
@@ -75,147 +75,154 @@
     white-space: nowrap;
   }
 
+  .family-mobile-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 22;
+    height: var(--portal-header-height);
+    padding: calc(7px + env(safe-area-inset-top)) 14px 7px;
+    display: flex;
+    align-items: center;
+    background-color: var(--bg-2);
+    border-bottom: 1px solid var(--line);
+    color: var(--on-bg);
+  }
+
+  .family-mobile-name {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 232px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-transform: uppercase;
+    font: 12px var(--display);
+    letter-spacing: .23em;
+  }
+
+  .family-mobile-more-trigger, .family-more-handle {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    min-width: 46px;
+    min-height: 46px;
+    padding: 0 12px;
+    color: var(--on-bg);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    font: 16px var(--body);
+    cursor: pointer;
+  }
+  .family-mobile-more-trigger.on { color: var(--on-accent); }
+  .family-mobile-more-trigger svg, .family-more-handle svg {
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
+  }
+  .family-more-handle { padding: 0; touch-action: none; }
+
   .family-more-layer {
     position: fixed;
     z-index: 50;
     inset: 0;
-    min-height: 100dvh;
-    display: grid;
-    align-items: end;
     isolation: isolate;
   }
-
   .family-more-backdrop {
     position: absolute;
     z-index: -1;
     inset: 0;
     width: 100%;
-    min-height: 100dvh;
+    height: 100%;
     padding: 0;
     cursor: pointer;
     background-color: var(--bg);
     border: 0;
     opacity: .78;
   }
-
   .family-more-sheet {
-    width: 100%;
-    max-height: min(78dvh, 620px);
-    padding: 5px 14px calc(18px + env(safe-area-inset-bottom));
+    width: min(340px, 88vw);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: 0 18px calc(16px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
     overflow-y: auto;
     overscroll-behavior: contain;
-    background-color: var(--surface);
-    background-image: linear-gradient(180deg, var(--surface), var(--surface-2));
-    border: var(--border) solid var(--line);
-    border-bottom: 0;
-    border-radius: var(--radius) var(--radius) 0 0;
+    background-color: var(--bg-2);
+    border-right: 1px solid var(--line);
     box-shadow: var(--shadow);
-    color: var(--ink);
+    color: var(--on-bg-2);
   }
-
-  .family-more-sheet:focus {
-    outline: none;
+  .family-more-sheet:focus { outline: none; }
+  .family-mobile-more-trigger:focus-visible, .family-more-sheet :focus-visible {
+    outline: 2px solid var(--on-accent);
+    outline-offset: 2px;
   }
-
-  .family-more-sheet:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: -5px;
+  .family-more-heading {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: calc(12px + env(safe-area-inset-top)) 0 10px 10px;
+    background-color: var(--bg-2);
+    border-bottom: 1px solid var(--line);
   }
-
-  .family-more-handle {
-    width: 100%;
-    min-height: 36px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    touch-action: pan-y;
-    cursor: pointer;
-    background-color: transparent;
-    border: 0;
+  .family-more-heading h2 {
+    margin: 0;
+    font: 14px var(--display);
+    letter-spacing: .27em;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
   }
-
-  .family-more-handle span {
-    width: 46px;
-    height: 4px;
-    background-color: var(--line);
-    border-radius: 999px;
-  }
-
-  .family-more-handle:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -3px;
-  }
-
-  .family-more-sheet h2 {
-    margin: 0 0 4px;
-    color: var(--ink);
-    font-family: var(--display);
-    font-size: 18px;
-    font-weight: 400;
-    letter-spacing: .08em;
-    text-align: center;
-  }
-
+  .family-more-nav { display: flex; flex: 1; flex-direction: column; gap: 12px; padding-top: 12px; }
   .family-more-group-title {
-    margin: 14px 2px 6px;
-    color: var(--ink-2);
-    font-family: var(--display);
-    font-size: 11px;
+    margin: 0 10px 5px;
+    color: var(--on-bg-3);
+    font: 11px var(--display);
     letter-spacing: .22em;
     text-transform: uppercase;
   }
-
-  .family-more-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .family-more-list a {
-    min-width: 0;
-    min-height: 52px;
+  .family-more-list { display: grid; gap: 2px; }
+  .family-more-list a, .family-more-profile {
+    min-height: 46px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 11px;
-    background-color: var(--surface);
-    border: 1px solid var(--line-soft);
+    gap: 14px;
+    padding: 7px 10px;
+    border: 1px solid transparent;
     border-radius: var(--radius-sm);
-    color: var(--ink-2);
-    font-family: var(--display);
-    font-size: 11px;
-    letter-spacing: .08em;
-    line-height: 1.2;
+    color: var(--on-bg-2);
     text-decoration: none;
-    text-transform: uppercase;
+    font: 17px var(--body);
+    overflow-wrap: anywhere;
+    scroll-margin-top: 84px;
   }
-
-  .family-more-list a.on {
-    background-color: var(--surface-3);
-    border-color: var(--accent);
-    color: var(--accent-ink);
+  .family-more-profile {
+    --side-me: 34px;
+    border-top-color: var(--line);
+    border-radius: 0;
+    padding-top: 14px;
   }
-
-  .family-more-list a:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+  .family-more-list a:hover, .family-more-list a:focus-visible { background-color: var(--bg); }
+  .family-more-list a.on, .family-more-profile[aria-current] {
+    background-color: var(--bg);
+    border-color: var(--line);
+    color: var(--on-bg);
   }
-
-  .family-more-list svg.ico {
-    width: 20px;
-    height: 20px;
-    color: var(--gold-ink);
-  }
-
-  .family-more-list a.on svg.ico {
-    color: var(--accent-ink);
+  .family-more-list svg.ico { width: 18px; height: 18px; flex: none; color: var(--on-bg-3); }
+  .family-more-list a.on svg.ico { color: var(--on-accent); }
+  .family-more-nav > .family-more-keeper, .family-more-nav:not(:has(.family-more-keeper)) > .family-more-profile {
+    margin-top: auto;
   }
 }
 
 @media (max-width: 360px) {
-  .family-more-list {
-    grid-template-columns: 1fr;
-  }
+  .family-mobile-name { display: none; }
+  .family-mobile-nav .nm { font-size: 10px; letter-spacing: 0; }
 }
 
 .rm-growing-progress {

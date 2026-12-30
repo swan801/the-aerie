@@ -47,7 +47,7 @@ import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
 import { TasksFamily } from './screens/TasksFamily.tsx';
 import { TasksWall } from './screens/TasksWall.tsx';
 import { Grocery } from './screens/Grocery.tsx';
-import { Calendar } from './screens/Calendar.tsx';
+import { Calendar, canManageCalendar } from './screens/Calendar.tsx';
 import { CalendarEventEditor } from './screens/CalendarEventEditor.tsx';
 import { CalendarKeeper, canOpenCalendarKeeper } from './screens/CalendarKeeper.tsx';
 import { WallSettings } from './screens/wall-settings/WallSettings.tsx';
@@ -111,7 +111,7 @@ export function doorwayNeedsHardNavigation(href: string): boolean {
 }
 
 /**
- * The phone bar: four pinned places and More, the same five slots for everyone.
+ * The phone bar: five shortcuts below the full navigation drawer.
  * A place this person cannot see is simply not pinned.
  */
 export function mobileNavigationModel(nav: NavItem[]) {
@@ -318,7 +318,10 @@ export function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  useEffect(() => setMoreOpen(false), [path]);
+  useEffect(() => setMoreOpen(false), [path, perchOwner]);
+  useEffect(() => {
+    if (moreOpen || !hasMail(perch)) setPerchOpen(false);
+  }, [moreOpen, perch]);
   useEffect(() => setSignOutFailed(false), [path]);
 
   const sideDoors = useRef<HTMLElement | null>(null);
@@ -525,9 +528,9 @@ export function App() {
       <Tasks me={me} go={go} />
     ) : path === '/grocery' ? (
       <Grocery me={me} />
-    ) : path.startsWith('/calendar/edit/') && (me.role === 'admin' || me.homework_manager) ? (
-      <CalendarEventEditor me={me} go={go} eventId={decodeURIComponent(path.slice('/calendar/edit/'.length))} />
-    ) : path === '/calendar/new' && (me.role === 'admin' || me.homework_manager) ? (
+    ) : path.startsWith('/calendar/edit/') && canManageCalendar(me) ? (
+      <CalendarEventEditor key={path} me={me} go={go} eventId={decodeURIComponent(path.slice('/calendar/edit/'.length))} />
+    ) : path === '/calendar/new' && canManageCalendar(me) ? (
       <CalendarEventEditor me={me} go={go} initialDate={new URLSearchParams(window.location.search).get('date') ?? ''} />
     ) : path === '/calendar/keeper' && canOpenCalendarKeeper(me.role) ? (
       <CalendarKeeper />
@@ -623,6 +626,7 @@ export function App() {
       />
 
       <MobileNavigation
+        personName={me.name}
         onSignOut={signOut}
         canOpenProfile={me.role !== 'guest'}
         nav={visibleNav}
@@ -684,6 +688,7 @@ export function SideGroup({
 }
 
 export function MobileNavigation({
+  personName,
   onSignOut,
   canOpenProfile = false,
   nav,
@@ -693,6 +698,7 @@ export function MobileNavigation({
   onOpenChange,
   onNavigate,
 }: {
+  personName?: string;
   onSignOut?: () => void;
   canOpenProfile?: boolean;
   nav: NavItem[];
@@ -753,6 +759,22 @@ export function MobileNavigation({
 
   return (
     <>
+      <header className="family-mobile-header touch-only">
+        <button
+          ref={moreTriggerRef}
+          className={`family-mobile-more-trigger${moreActive ? ' on' : ''}`}
+          type="button"
+          aria-controls="family-more-sheet"
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          data-active={moreActive ? 'true' : 'false'}
+          onClick={() => onOpenChange(!open)}
+        >
+          <Icon name="menu" className="i" />
+          <span>Menu</span>
+        </button>
+        <span className="family-mobile-name">{houseName}</span>
+      </header>
       <nav className="navbar family-mobile-nav touch-only" aria-label={`${houseName} on this device`}>
         {model.pinned.map((item) => {
           const isActive = navHrefIsActive(item.href, path);
@@ -772,19 +794,6 @@ export function MobileNavigation({
             </a>
           );
         })}
-        <button
-          ref={moreTriggerRef}
-          className={`family-mobile-nav-item family-mobile-more-trigger${moreActive ? ' on' : ''}`}
-          type="button"
-          aria-controls="family-more-sheet"
-          aria-expanded={open}
-          aria-haspopup="dialog"
-          data-active={moreActive ? 'true' : 'false'}
-          onClick={() => onOpenChange(!open)}
-        >
-          <Icon name="menu" className="i ico" />
-          <span className="nm">More</span>
-        </button>
       </nav>
 
       {open ? (
@@ -793,7 +802,7 @@ export function MobileNavigation({
             className="family-more-backdrop"
             type="button"
             tabIndex={-1}
-            aria-label="Close the More menu"
+            aria-label="Dismiss navigation"
             onClick={() => onOpenChange(false)}
           />
           <section
@@ -806,40 +815,23 @@ export function MobileNavigation({
             tabIndex={-1}
             onKeyDown={(event) => familyMoreDialogKey(event, () => onOpenChange(false))}
           >
-            <button
-              className="family-more-handle"
-              type="button"
-              aria-label="Swipe down or tap to close the More menu"
-              onClick={() => onOpenChange(false)}
-              onPointerDown={startSwipe}
-              onPointerUp={finishSwipe}
-              onPointerCancel={() => { swipeStart.current = null; }}
-            >
-              <span aria-hidden="true" />
-            </button>
-            <h2 id="family-more-title">All around {houseName}</h2>
+            <header className="family-more-heading">
+              <h2 id="family-more-title">{houseName}</h2>
+              <button
+                className="family-more-handle"
+                type="button"
+                aria-label="Close menu"
+                onClick={() => onOpenChange(false)}
+                onPointerDown={startSwipe}
+                onPointerUp={finishSwipe}
+                onPointerCancel={() => { swipeStart.current = null; }}
+              >
+                <Icon name="close" />
+              </button>
+            </header>
             <nav className="family-more-nav" aria-label={`Every place in ${houseName}`}>
-              {canOpenProfile ? (
-                <div className="family-more-group">
-                  <p className="family-more-group-title">Personal</p>
-                  <div className="family-more-list">
-                    <a
-                      href="/my-profile"
-                      className={path === '/my-profile' ? 'on' : ''}
-                      aria-current={path === '/my-profile' ? 'page' : undefined}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        onNavigate('/my-profile');
-                      }}
-                    >
-                      <span aria-hidden="true">👤</span>
-                      <span>My Profile</span>
-                    </a>
-                  </div>
-                </div>
-              ) : null}
-              {[...sheet.groups, ...(sheet.keeper ? [{ id: 'keeper', title: 'Keeper', items: [sheet.keeper] }] : [])].map((group) => (
-                <div className="family-more-group" key={group.id}>
+              {[...sheet.groups, ...(sheet.keeper ? [{ id: 'keeper', title: null, items: [sheet.keeper] }] : [])].map((group) => (
+                <div className={group.id === 'keeper' ? 'family-more-group family-more-keeper' : 'family-more-group'} key={group.id}>
                   {group.title ? <p className="family-more-group-title">{group.title}</p> : null}
                   <div className="family-more-list">
                     {group.items.map((item) => {
@@ -863,6 +855,20 @@ export function MobileNavigation({
                   </div>
                 </div>
               ))}
+              {canOpenProfile ? (
+                <a
+                  href="/my-profile"
+                  className="family-more-profile"
+                  aria-current={path === '/my-profile' ? 'page' : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    onNavigate('/my-profile');
+                  }}
+                >
+                  {personName && <span className="side-me" aria-hidden="true">{personName.slice(0, 1).toUpperCase()}</span>}
+                  <span>{personName}<span className="side-profile-label">My Profile</span></span>
+                </a>
+              ) : null}
               {onSignOut ? (
                 <div className="family-more-group">
                   <button
@@ -885,6 +891,10 @@ export function MobileNavigation({
   );
 }
 
+export function hasMail(data: Pick<PerchState, 'letters' | 'flights_in'> | null): boolean {
+  return (data?.letters ?? 0) > 0 || (data?.flights_in ?? 0) > 0;
+}
+
 function PerchBell({
   data,
   open,
@@ -902,18 +912,19 @@ function PerchBell({
   postName: string;
   postBird: import('../../branding.ts').PostBird;
 }) {
-  const letters = data?.letters ?? 0;
+  if (!data || !hasMail(data)) return null;
+  const letters = data.letters;
   const incoming = data?.flights_in ?? 0;
   const animal = data?.messenger_animal ?? postBird;
   const waiting = letters > 0;
   const incomingMessage =
     `${messengerWords(animal)} is on its way to you…`;
   return (
-    <div className={`perch-shell ${className} ${waiting || incoming > 0 ? 'perch-waiting' : 'perch-quiet'}`}>
+    <div className={`perch-shell ${className} perch-waiting`}>
       <button
         className="perch-trigger"
         type="button"
-        aria-label={`${postName} mail, ${data === null ? 'status unavailable' : `${letters} waiting, ${incoming} incoming`}`}
+        aria-label={`${postName} mail, ${letters} waiting, ${incoming} incoming`}
         aria-expanded={open}
         onClick={onToggle}
       >
@@ -946,13 +957,6 @@ function PerchBell({
             <p className="perch-line">
               You'll know whose when it lands.
             </p>
-          ) : null}
-          {data === null ? (
-            <p className="perch-line">
-              Mail status is not available yet.
-            </p>
-          ) : !waiting && incoming === 0 ? (
-            <p className="perch-line">Nothing waits. All is well.</p>
           ) : null}
         </div>
       ) : null}

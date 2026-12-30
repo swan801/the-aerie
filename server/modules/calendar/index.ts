@@ -45,7 +45,7 @@ import * as wallEvents from './wall-events.ts';
 import * as wallWrite from './write/index.ts';
 import { ensureFeeds, feedRow, viewFeed } from './feeds.ts';
 import { startCalendar, syncFeed } from './sync.ts';
-import { dayOf, daySpan, shiftDay, tz } from './time.ts';
+import { dayOf, daySpan, instantOf, offsetAt, shiftDay, tz } from './time.ts';
 import { rid } from '../../lib/ids.ts';
 import { FEED_IDS, type CalendarFeed, type CalendarFeedId } from './types.ts';
 import {
@@ -177,28 +177,52 @@ function localEventRow(ctx: Ctx) {
   };
 }
 
+// datetime-local has no offset. Interpret it on the household clock even
+// when the server runs in UTC. Explicit ISO offsets still denote instants.
+function localEventTime(value: unknown): number {
+  const match = typeof value === 'string' && /^(\d{4}-\d{2}-\d{2})T((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?)(Z|[+-]\d{2}:\d{2})?$/.exec(value);
+  if (!match) throw badRequest('Enter a valid date and time.');
+  const day = validDay(match[1], 'event date');
+  if (match[3]) {
+    const ms = Date.parse(match[0]);
+    if (!Number.isFinite(ms)) throw badRequest('Invalid time offset.');
+    return ms;
+  }
+  const ms = instantOf(day, match[2]);
+  if (ms + offsetAt(ms) !== Date.parse(match[0] + 'Z')) {
+    throw badRequest('That time does not exist on the household clock. Choose another time.');
+  }
+  return ms;
+}
+
+function localEventTimes(input: Record<string, unknown>) {
+  const start = localEventTime(input.start);
+  const end = localEventTime(input.end);
+  if (end < start) throw badRequest('The end must be at or after the start.');
+  return { start, end };
+}
+
 async function editLocalEvent(ctx: Ctx) {
   refusePatHouseToken(ctx);
   canAddLocalEvent(ctx);
   const body = await ctx.body();
   canAddLocalEvent(ctx);
-  const { id } = localEventRow(ctx);
+  const existing = localEventRow(ctx);
+  const { id } = existing;
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('an event is required');
   const input = body as Record<string, unknown>;
   const title = typeof input.title === 'string' ? input.title.trim() : '';
   if (!title || title.length > 120) throw badRequest('event title is required (up to 120 characters)');
   const eventType = localEventType(input.event_type ?? 'family');
   const audienceId = localEventAudience(ctx, input.audience_id);
-  const shared = localEventShared(input.shared);
+  const shared = input.shared === undefined ? existing.shared : localEventShared(input.shared);
   const allDay = input.all_day === true;
   if (allDay) {
     const startDate = validDay(input.start_date, 'date');
     ctx.db.query('UPDATE calendar_local_events SET title = ?, event_type = ?, audience_id = ?, shared = ?, all_day = 1, start_at = NULL, end_at = NULL, start_date = ?, end_date = ? WHERE id = ?')
       .run(title, eventType, audienceId, shared ? 1 : 0, startDate, shiftDay(startDate, 1), id);
   } else {
-    if (typeof input.start !== 'string' || typeof input.end !== 'string') throw badRequest('start and end are required');
-    const start = Date.parse(input.start), end = Date.parse(input.end);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw badRequest('event times are not valid');
+    const { start, end } = localEventTimes(input);
     ctx.db.query('UPDATE calendar_local_events SET title = ?, event_type = ?, audience_id = ?, shared = ?, all_day = 0, start_at = ?, end_at = ?, start_date = NULL, end_date = NULL WHERE id = ?')
       .run(title, eventType, audienceId, shared ? 1 : 0, start, end, id);
   }
@@ -236,9 +260,7 @@ async function addLocalEvent(ctx: Ctx) {
     ctx.db.query('INSERT INTO calendar_local_events (id,title,event_type,audience_id,shared,all_day,start_date,end_date,created_by,created_at) VALUES (?,?,?,?,?,1,?,?,?,?)')
       .run(id, title, eventType, audienceId, shared ? 1 : 0, startDate, endDate, createdBy, new Date().toISOString());
   } else {
-    if (typeof input.start !== 'string' || typeof input.end !== 'string') throw badRequest('start and end are required');
-    const start = Date.parse(input.start), end = Date.parse(input.end);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw badRequest('event times are not valid');
+    const { start, end } = localEventTimes(input);
     ctx.db.query('INSERT INTO calendar_local_events (id,title,event_type,audience_id,shared,all_day,start_at,end_at,created_by,created_at) VALUES (?,?,?,?,?,0,?,?,?,?)')
       .run(id, title, eventType, audienceId, shared ? 1 : 0, start, end, createdBy, new Date().toISOString());
   }

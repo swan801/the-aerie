@@ -506,19 +506,27 @@ describe('the Perch client contract', () => {
     expect(app).toContain('1 letter waits in ${postName}');
     expect(app).toContain('${letters} letters wait in ${postName}');
     expect(app).toContain('<MessengerArtwork animal={data?.messenger_animal ?? postBird} className="perch-bird" />');
-    expect(app).toContain('Nothing waits. All is well.');
+    expect(app).toContain('if (!data || !hasMail(data)) return null;');
     expect(app).toContain('data?.flights_in ?? 0');
     expect(app).toContain('messengerWords(animal)');
-    expect(app).toContain('!waiting && incoming === 0');
-    expect(app).toContain('Mail status is not available yet.');
+    expect(app).toContain('if (moreOpen || !hasMail(perch)) setPerchOpen(false)');
 
 
     expect(api).toContain("call<Perch>('/api/perch')");
     expect(api).toContain("call<{ ok: true }>('/api/perch/seen'");
-    expect(css).toMatch(/\.perch-touch\s*\{[^}]*position:\s*absolute/s);
+    expect(css).toMatch(/\.perch-touch\s*\{[^}]*position:\s*fixed/s);
     expect(css).toMatch(/\.perch-popover\s*\{[^}]*background-color:\s*var\(--surface\)/s);
     const addedSelectors = [...css.matchAll(/(^|\n)(\.perch-[^{\s,]+)/g)].map((m) => m[2]);
     expect(addedSelectors.length).toBeGreaterThan(0);
     expect(addedSelectors.every((selector) => selector!.startsWith('.perch-'))).toBe(true);
   });
+});
+
+test('mail notification appears only for incoming or unread mail', async () => {
+  const { hasMail } = await import('../client/src/App.tsx');
+  expect(hasMail(null)).toBe(false);
+  expect(hasMail({ letters: 0 })).toBe(false);
+  expect(hasMail({ letters: 0, flights_in: 1 })).toBe(true);
+  expect(hasMail({ letters: 1, flights_in: 0 })).toBe(true);
+  expect(hasMail({ letters: 0, flights_in: 0 })).toBe(false);
 });

@@ -81,14 +81,14 @@ describe('ISC-18 the desk sidebar, grouped', () => {
 });
 
 describe('ISC-19 the phone bar: five slots, short words, the same for everyone', () => {
-  test('Today, Anki, Tasks, Letters and More', () => {
-    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/remembrall', '/tasks', '/owlery']);
-    expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Anki', 'Tasks', 'Letters']);
+  test('Today, Calendar, Anki, Tasks and Letters', () => {
+    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/calendar', '/remembrall', '/tasks', '/owlery']);
+    expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Calendar', 'Anki', 'Tasks', 'Letters']);
     const html = renderToStaticMarkup(createElement(MobileNavigation, {
       nav: MEMBER_NAV, path: '/', open: false, onOpenChange: () => undefined, onNavigate: () => undefined,
     }));
     expect(html.match(/class="family-mobile-nav-item/g)).toHaveLength(5);
-    expect([...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Today', 'Anki', 'Tasks', 'Letters', 'More']);
+    expect([...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Today', 'Calendar', 'Anki', 'Tasks', 'Letters']);
     expect(html).toContain('href="/" class="family-mobile-nav-item on" aria-current="page"');
     expect(html).not.toMatch(EMOJI);
   });
@@ -102,19 +102,20 @@ describe('ISC-19 the phone bar: five slots, short words, the same for everyone',
 
   test('no label can be cut short at 320px: a static bound, checked again on real glass (ISC-24)', () => {
     const css = source('client/src/family-shell.css');
-    const nm = css.match(/\.family-mobile-nav \.nm\s*\{([^}]*)\}/)?.[1] ?? '';
+    const narrow = css.slice(css.indexOf('@media (max-width: 360px)'));
+    const nm = narrow.match(/\.family-mobile-nav \.nm\s*\{([^}]*)\}/)?.[1] ?? '';
     const item = css.match(/\.family-mobile-nav \.family-mobile-nav-item\s*\{([^}]*)\}/)?.[1] ?? '';
     const bar = css.match(/\.family-mobile-nav\s*\{([^}]*)\}/)?.[1] ?? '';
     const fontPx = Number(nm.match(/font-size:\s*([\d.]+)px/)?.[1]);
-    const trackEm = Number(nm.match(/letter-spacing:\s*([\d.]+)em/)?.[1]);
+    const trackEm = Number(nm.match(/letter-spacing:\s*([\d.]+)(?:em)?/)?.[1]);
     const barPadX = Number(bar.match(/padding:\s*[\d.]+px\s+([\d.]+)px/)?.[1]);
     const itemPadX = Number(item.match(/padding:\s*[\d.]+px\s+([\d.]+)px/)?.[1]);
     expect([fontPx, trackEm, barPadX, itemPadX].every(Number.isFinite)).toBe(true);
     const column = (320 - 2 * barPadX) / 5 - 2 * itemPadX;
-    const widest = Math.max(...[...Object.values(BAR_LABELS), 'More'].map((label) => label.length));
-    expect(widest).toBeLessThanOrEqual(7);
-    const sevenCaps = 'LETTERS'.split('').reduce((sum, ch) => sum + (ch === 'W' || ch === 'M' ? 0.9 : 0.72) * fontPx + trackEm * fontPx, 0);
-    expect(sevenCaps).toBeLessThan(column);
+    const widest = Math.max(...Object.values(BAR_LABELS).map((label) => label.length));
+    expect(widest).toBeLessThanOrEqual(8);
+    const eightCaps = 'CALENDAR'.split('').reduce((sum, ch) => sum + (ch === 'W' || ch === 'M' ? 0.9 : 0.72) * fontPx + trackEm * fontPx, 0);
+    expect(eightCaps).toBeLessThan(column);
   });
 });
 

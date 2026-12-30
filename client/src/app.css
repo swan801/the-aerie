@@ -82,8 +82,7 @@ body {
   text-align: center;
 
   @media (max-width: 1099px) {
-    /* The owl's width, its 16 px inset (the page gutter) and a 10 px gap. */
-    padding-right: calc(70px + 16px + 10px);
+    margin-top: var(--portal-header-height);
   }
 }
 
@@ -1285,18 +1284,11 @@ details[open] > :is(.disclosure, .tk-summary)::after,
   border-left: 0;
   color: var(--accent-ink);
 }
-/* The phone owl (2026-11-01 phone pass, D-owl): it sits in the page's top row,
-   the row .perch-clearance reserves under the status-bar inset, and scrolls
-   away with the page, so nothing ever passes under it. Absolute against .app
-   (the document scrolls; .app is the positioned ground). Its right edge is the
-   cards' right edge, and it is exactly the row's 44 px at the inset's foot, so
-   the 44px + env(safe-area-inset-top) every module already reads still holds.
-   The 16 px inset is the page gutter written as a literal: the impersonation
-   banner above reserves this footprint by its numbers. */
+/* Keep the incoming-mail control beside the fixed menu on narrow screens. */
 .perch-touch {
-  position: absolute;
-  z-index: 16;
-  top: env(safe-area-inset-top);
+  position: fixed;
+  z-index: 23;
+  top: calc(8px + env(safe-area-inset-top));
   right: 16px;
   width: 44px;
 }
@@ -1319,9 +1311,9 @@ details[open] > :is(.disclosure, .tk-summary)::after,
   width: min(300px, calc(100vw - 2 * var(--page-gutter)));
 }
 @media (max-width: 1099px) {
-  /* The owl's row: the inset plus the owl's 44 px. Every page's head begins
-     directly under it. */
-  .perch-clearance { padding-top: calc(44px + env(safe-area-inset-top)); }
+  .app { --portal-header-height: calc(61px + env(safe-area-inset-top)); }
+  .perch-clearance { padding-top: var(--portal-header-height); }
+  .impersonation-banner + .shell .perch-clearance { padding-top: 0; }
 
   /* B-17 (lane 2b, handed to the merge): the family bar sits in flow after the
      shell, 71 px plus the bottom inset tall, so a shell of 100dvh made every
@@ -7155,13 +7147,13 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
    because their class rules outrank these zero-specificity ones. Only opacity and
    translate move, and with reduced motion nothing travels: the sheet fades too. */
 @keyframes burrow-enter-fade { from { opacity: 0; } }
-@keyframes burrow-enter-rise { from { translate: 0 100%; } }
+@keyframes burrow-enter-left { from { translate: -100% 0; } }
 :where([role="dialog"][aria-modal="true"], dialog[open], .family-more-backdrop) {
   animation: burrow-enter-fade var(--motion-base) var(--ease-out);
 }
 @media (prefers-reduced-motion: no-preference) {
   :where(.family-more-sheet) {
-    animation: burrow-enter-rise var(--motion-slow) var(--ease-out);
+    animation: burrow-enter-left var(--motion-slow) var(--ease-out);
   }
 }
 
